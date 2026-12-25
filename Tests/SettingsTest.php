@@ -145,14 +145,19 @@ class SettingsTest extends ModuleTestCase
         $this->post($url, $data);
         $this->assertNull(Channel::forMailbox($mailbox->id)->delete_after_days);
 
-        $this->post($url, $data + ['delete_after_days' => '7']);
+        $this->post($url, $data + ['delete_closed' => 1, 'delete_after_days' => '7']);
         $this->assertEquals(7, Channel::forMailbox($mailbox->id)->delete_after_days);
-        $this->assertPageShows('name="delete_after_days" class="form-control" value="7"', $this->get($url));
+        $this->assertPageShows('value="7"  required', $this->get($url));
 
-        foreach (['0', '-1', 'x'] as $wrong) {
-            $this->post($url, $data + ['delete_after_days' => $wrong])->assertSessionHasErrors('delete_after_days');
+        foreach (['', '0', '-1', 'x'] as $wrong) {
+            $this->post($url, $data + ['delete_closed' => 1, 'delete_after_days' => $wrong])->assertSessionHasErrors('delete_after_days');
         }
         $this->assertEquals(7, Channel::forMailbox($mailbox->id)->delete_after_days);
+
+        // The number only counts while the box is ticked.
+        $this->post($url, $data + ['delete_after_days' => '7'])->assertSessionMissing('errors');
+        $this->assertNull(Channel::forMailbox($mailbox->id)->delete_after_days);
+        $this->assertPageShows('value=""  disabled', $this->get($url));
     }
 
     public function testTwoMailboxesCannotShareAChannel()

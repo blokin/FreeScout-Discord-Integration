@@ -47,7 +47,9 @@ class MailboxController extends Controller
         $request->validate([
             'channel_id'        => 'nullable|digits_between:17,20',
             'ping_role_id'      => 'nullable|digits_between:17,20',
-            'delete_after_days' => 'nullable|integer|between:1,3650',
+            'delete_after_days' => 'required_with:delete_closed|nullable|integer|between:1,3650',
+        ], [
+            'delete_after_days.required_with' => __('Enter the number of days.'),
         ]);
         $channel_id = (string) $request->channel_id;
 
@@ -97,7 +99,7 @@ class MailboxController extends Controller
             'enabled'           => (bool) $request->enabled,
             'ping_role_id'      => $role['id'] ?? null,
             'ping_role_name'    => $role['name'] ?? null,
-            'delete_after_days' => $request->delete_after_days ?: null,
+            'delete_after_days' => $request->delete_closed ? $request->delete_after_days : null,
         ]);
 
         $mapping->clearError();

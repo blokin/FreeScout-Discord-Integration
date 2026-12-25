@@ -91,7 +91,7 @@ Only people who linked their FreeScout account and can access the mailbox can us
 
 - The thread's name starts with the ticket's status, wherever it was changed. Discord limits how often a thread can be renamed, so this can take up to 10 minutes. Spam is shown as closed.
 - Closing a ticket archives its thread. When the customer writes again, both open again.
-- To keep Discord tidy, set **Delete Closed Threads After** on the mailbox's **Discord** page. A thread is then deleted once its ticket has been closed for that many days without a reply. The ticket and all its messages stay in FreeScout. If the ticket is reopened later, for example by an email, its next message starts a new thread with the same people. Earlier messages are not copied there.
+- To keep Discord tidy, tick **Delete Closed Threads After** on the mailbox's **Discord** page and enter a number of days. A thread is then deleted once its ticket has been closed for that long without a reply. The ticket and all its messages stay in FreeScout. If the ticket is reopened later, for example by an email, its next message starts a new thread with the same people. Earlier messages are not copied there.
 - Someone added with `/add-customer` who never confirmed an email address writes as the ticket's own customer.
 
 ## Attachments

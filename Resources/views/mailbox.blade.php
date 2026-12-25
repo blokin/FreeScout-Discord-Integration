@@ -17,6 +17,8 @@
         $role_listed = collect($servers)->contains(function ($server) use ($selected_role) {
             return isset($server['roles'][$selected_role]);
         });
+        // An unticked checkbox is missing from the old input.
+        $delete_closed = session()->hasOldInput() ? old('delete_closed') : ($channel && $channel->delete_after_days);
     @endphp
 
     <div class="section-heading">
@@ -89,14 +91,17 @@
                 </div>
 
                 <div class="form-group{{ $errors->has('delete_after_days') ? ' has-error' : '' }}">
-                    <label for="delete_after_days" class="col-sm-2 control-label">{{ __('Delete Closed Threads After') }}</label>
+                    <label for="delete_closed" class="col-sm-2 control-label">{{ __('Delete Closed Threads After') }}</label>
                     <div class="col-sm-6">
                         <div class="input-group input-sized">
-                            <input id="delete_after_days" type="number" min="1" max="3650" name="delete_after_days" class="form-control" value="{{ old('delete_after_days', $channel ? $channel->delete_after_days : '') }}">
+                            <span class="input-group-addon">
+                                <input type="checkbox" id="delete_closed" name="delete_closed" value="1" @if ($delete_closed) checked @endif>
+                            </span>
+                            <input id="delete_after_days" type="number" min="1" max="3650" name="delete_after_days" class="form-control" aria-label="{{ __('Days') }}" value="{{ old('delete_after_days', $channel ? $channel->delete_after_days : '') }}" @if ($delete_closed) required @else disabled @endif>
                             <span class="input-group-addon">{{ __('days') }}</span>
                         </div>
                         @include('partials/field_error', ['field' => 'delete_after_days'])
-                        <p class="form-help">{{ __('Deletes a ticket\'s Discord thread once the ticket has been closed this long without a reply. This includes tickets that are already closed, and cannot be undone in Discord. The ticket stays in FreeScout. Leave empty to keep all threads.') }}</p>
+                        <p class="form-help">{{ __('Deletes a ticket\'s Discord thread once the ticket has been closed this long without a reply. This includes tickets that are already closed, and cannot be undone in Discord. The ticket stays in FreeScout.') }}</p>
                     </div>
                 </div>
 
@@ -132,4 +137,14 @@
             @endif
         @endif
     </div>
+@endsection
+
+@section('javascript')
+    @parent
+    $('#delete_closed').change(function() {
+        $('#delete_after_days').prop({disabled: !this.checked, required: this.checked});
+        if (this.checked) {
+            $('#delete_after_days').focus();
+        }
+    });
 @endsection
