@@ -67,7 +67,7 @@ class Inbox
                     if ($e->retry_after) {
                         return;
                     }
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
                     // One broken ticket must not hold up the others.
                     \Helper::logException($e, '[Discord Integration] Ticket '.$ticket->conversation_id.': ');
                     $channels[$ticket->channel_id]->noteError($e->getMessage());
@@ -181,7 +181,7 @@ class Inbox
      *
      * @return bool False if another run already handled the message
      */
-    protected function markHandled($ticket, array $message, \Closure $changes = null)
+    protected function markHandled($ticket, array $message, ?\Closure $changes = null)
     {
         return \DB::transaction(function () use ($ticket, $message, $changes) {
             $current = Ticket::lockForUpdate()->find($ticket->id);
