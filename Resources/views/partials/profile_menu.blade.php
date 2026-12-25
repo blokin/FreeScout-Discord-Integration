@@ -1,0 +1,1 @@
+<li @if (Route::currentRouteName() == 'discordintegration.account')class="active"@endif><a href="{{ route('discordintegration.account') }}"><i class="glyphicon glyphicon-comment"></i> Discord</a></li>
