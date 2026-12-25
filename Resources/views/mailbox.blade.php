@@ -10,8 +10,12 @@
 @section('content')
     @php
         $selected = old('channel_id', $channel ? $channel->channel_id : '');
-        $listed = collect($servers)->contains(function ($channels) use ($selected) {
-            return isset($channels[$selected]);
+        $listed = collect($servers)->contains(function ($server) use ($selected) {
+            return isset($server['channels'][$selected]);
+        });
+        $selected_role = old('ping_role_id', $channel ? $channel->ping_role_id : '');
+        $role_listed = collect($servers)->contains(function ($server) use ($selected_role) {
+            return isset($server['roles'][$selected_role]);
         });
     @endphp
 
@@ -50,16 +54,37 @@
                             @if ($channel && !$listed && $selected == $channel->channel_id)
                                 <option value="{{ $channel->channel_id }}" selected>#{{ $channel->channel_name }}</option>
                             @endif
-                            @foreach ($servers as $server => $channels)
-                                <optgroup label="{{ $server }}">
-                                    @foreach ($channels as $id => $name)
-                                        <option value="{{ $id }}" @if ((string) $id === (string) $selected) selected @endif>#{{ $name }}</option>
+                            @foreach ($servers as $name => $server)
+                                <optgroup label="{{ $name }}">
+                                    @foreach ($server['channels'] as $id => $channel_name)
+                                        <option value="{{ $id }}" @if ((string) $id === (string) $selected) selected @endif>#{{ $channel_name }}</option>
                                     @endforeach
                                 </optgroup>
                             @endforeach
                         </select>
                         @include('partials/field_error', ['field' => 'channel_id'])
                         <p class="form-help">{{ __('Each ticket in this mailbox will get its own private thread in this channel. Two mailboxes cannot share a channel.') }}</p>
+                    </div>
+                </div>
+
+                <div class="form-group{{ $errors->has('ping_role_id') ? ' has-error' : '' }}">
+                    <label for="ping_role_id" class="col-sm-2 control-label">{{ __('Ping for Unassigned Tickets') }}</label>
+                    <div class="col-sm-6">
+                        <select id="ping_role_id" name="ping_role_id" class="form-control input-sized">
+                            <option value="">{{ __('Nobody') }}</option>
+                            @if ($channel && $channel->ping_role_id && !$role_listed && $selected_role == $channel->ping_role_id)
+                                <option value="{{ $channel->ping_role_id }}" selected>{{ '@'.$channel->ping_role_name }}</option>
+                            @endif
+                            @foreach ($servers as $name => $server)
+                                <optgroup label="{{ $name }}">
+                                    @foreach ($server['roles'] as $id => $role_name)
+                                        <option value="{{ $id }}" @if ((string) $id === (string) $selected_role) selected @endif>{{ '@'.$role_name }}</option>
+                                    @endforeach
+                                </optgroup>
+                            @endforeach
+                        </select>
+                        @include('partials/field_error', ['field' => 'ping_role_id'])
+                        <p class="form-help">{{ __('This Discord role is pinged when a customer writes in a ticket that nobody is assigned to. A ping also adds the role\'s members to the ticket\'s thread, so only choose a role for staff.') }}</p>
                     </div>
                 </div>
 

@@ -10,6 +10,7 @@ namespace Modules\DiscordIntegration\Services;
 class Permissions
 {
     const ADMINISTRATOR = 1 << 3;
+    const MENTION_EVERYONE = 1 << 17;
     const MANAGE_THREADS = 1 << 34;
 
     // Everything the bot needs in a mailbox's channel.
@@ -49,6 +50,14 @@ class Permissions
         return $missing;
     }
 
+    /**
+     * Whether a ping from the bot notifies the role. Otherwise Discord shows the name without notifying anyone.
+     */
+    public static function canPing(array $role, array $channel, array $roles, array $member)
+    {
+        return !empty($role['mentionable']) || (self::inChannel($channel, $roles, $member) & self::MENTION_EVERYONE);
+    }
+
     protected static function inChannel(array $channel, array $roles, array $member)
     {
         $guild_id = $channel['guild_id'];
@@ -62,7 +71,8 @@ class Permissions
             }
         }
         if ($granted & self::ADMINISTRATOR) {
-            return self::required();
+            // Every permission.
+            return -1;
         }
 
         $everyone = $role = $own = ['allow' => 0, 'deny' => 0];

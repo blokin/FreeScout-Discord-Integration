@@ -7,7 +7,7 @@ Two-way Discord integration for FreeScout: open, reply to and manage support tic
 - [x] Bot connection, mailbox channels and staff account linking
 - [x] New tickets and replies appear in private Discord threads (private notes never do)
 - [ ] Customers open tickets from Discord, after confirming their email address, and messages sync back to FreeScout
-- [ ] Attachments, ticket status, and adding customers to threads
+- [ ] Attachments, ticket status, assigning tickets, and adding customers to threads
 
 ## Requirements
 
@@ -50,7 +50,8 @@ By default Discord only shows these commands to people with the **Manage Threads
 - Private notes, drafts and spam are never sent. Attachments are listed by name only.
 - Staff replies use the sender name that customers see in emails, set under **From Name** in the mailbox's settings.
 - Staff who linked their account and have access to the mailbox are added to the thread. Anyone with **Manage Threads** can also find it in the channel's thread list.
-- The staff member a ticket is assigned to is pinged for every message in it, except their own. Nobody is pinged while a ticket is unassigned.
+- The staff member a ticket is assigned to is pinged for every message in it, except their own.
+- While a ticket is unassigned, customer messages ping the role chosen on the mailbox's **Discord** page, if any. Discord adds the role's members to the thread, so only choose a role for staff. The role needs **Allow anyone to @mention this role** turned on in Discord, and fewer than 100 members.
 
 If Discord can't be reached, FreeScout keeps trying for about a day. Other problems, such as a missing permission, are shown on the mailbox's **Discord** page.
 

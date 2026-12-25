@@ -9,6 +9,7 @@ use Modules\DiscordIntegration\Entities\Channel;
 use Modules\DiscordIntegration\Exceptions\DiscordException;
 use Modules\DiscordIntegration\Services\Discord;
 use Modules\DiscordIntegration\Services\Outbox;
+use Modules\DiscordIntegration\Services\Permissions;
 use Modules\DiscordIntegration\Services\Settings;
 
 class MailboxController extends Controller
@@ -21,7 +22,7 @@ class MailboxController extends Controller
 
         if (Settings::hasBot()) {
             try {
-                $servers = $discord->textChannels();
+                $servers = $discord->servers();
             } catch (DiscordException $e) {
                 $error = $e->getMessage();
             }
@@ -41,7 +42,10 @@ class MailboxController extends Controller
         $mailbox = Mailbox::findOrFail($id);
         $back = redirect()->route('discordintegration.mailbox', ['id' => $mailbox->id]);
 
-        $request->validate(['channel_id' => 'nullable|digits_between:17,20']);
+        $request->validate([
+            'channel_id'   => 'nullable|digits_between:17,20',
+            'ping_role_id' => 'nullable|digits_between:17,20',
+        ]);
         $channel_id = (string) $request->channel_id;
 
         if ($channel_id === '') {
@@ -65,16 +69,27 @@ class MailboxController extends Controller
             if (($channel['type'] ?? null) !== Discord::CHANNEL_TEXT) {
                 return $back->withInput()->with('flash_error', __('Choose a regular text channel. Private threads do not work in forums.'));
             }
-            $missing = $discord->missingPermissions($channel);
+            $roles = $discord->roles($channel['guild_id']);
+            $member = $discord->botMember($channel['guild_id']);
         } catch (DiscordException $e) {
             return $back->withInput()->with('flash_error', $e->getMessage());
         }
 
+        $role = null;
+        if ($request->ping_role_id) {
+            $role = array_column($discord->pingableRoles($channel['guild_id'], $roles), null, 'id')[$request->ping_role_id] ?? null;
+            if (!$role) {
+                return $back->withInput()->with('flash_error', __('Choose a role from the same Discord server as the channel.'));
+            }
+        }
+
         $mapping = Channel::updateOrCreate(['mailbox_id' => $mailbox->id], [
-            'guild_id'     => $channel['guild_id'],
-            'channel_id'   => $channel['id'],
-            'channel_name' => $channel['name'],
-            'enabled'      => (bool) $request->enabled,
+            'guild_id'       => $channel['guild_id'],
+            'channel_id'     => $channel['id'],
+            'channel_name'   => $channel['name'],
+            'enabled'        => (bool) $request->enabled,
+            'ping_role_id'   => $role['id'] ?? null,
+            'ping_role_name' => $role['name'] ?? null,
         ]);
 
         $mapping->clearError();
@@ -83,11 +98,19 @@ class MailboxController extends Controller
             Outbox::retry($mailbox->id);
         }
 
+        $warnings = [];
+        $missing = Permissions::missing($channel, $roles, $member);
         if ($missing) {
-            $back->with('flash_warning', __('Saved, but the bot still needs these permissions in #:channel: :permissions', [
+            $warnings[] = __('Saved, but the bot still needs these permissions in #:channel: :permissions', [
                 'channel'     => $channel['name'],
                 'permissions' => implode(', ', $missing),
-            ]));
+            ]).'.';
+        }
+        if ($role && !Permissions::canPing($role, $channel, $roles, $member)) {
+            $warnings[] = __('Discord will not let the bot ping the :role role yet. In Discord, open Server Settings > Roles > :role and turn on "Allow anyone to @mention this role".', ['role' => $role['name']]);
+        }
+        if ($warnings) {
+            $back->with('flash_warning', implode(' ', $warnings));
         }
 
         return $back->with('flash_success_floating', __('Settings updated'));

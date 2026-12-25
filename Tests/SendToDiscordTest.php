@@ -182,6 +182,25 @@ class SendToDiscordTest extends ModuleTestCase
         $this->assertSame(['parse' => []], $posted[0]['allowed_mentions']);
     }
 
+    public function testPingsTheRoleWhileUnassigned()
+    {
+        $role = '100000000000000020';
+        Channel::forMailbox($this->mailbox->id)->update(['ping_role_id' => $role]);
+
+        $this->customerWrites('help');
+        $this->conversation->createUserThread($this->staff, 'a staff reply');
+        $this->conversation->user_id = $this->staff->id;
+        $this->conversation->save();
+        $this->customerWrites('assigned to someone without a linked account');
+
+        $posted = $this->discord->posted(self::TICKET);
+        $this->assertCount(3, $posted);
+        $this->assertSame('<@&'.$role.'>', $posted[0]['content']);
+        $this->assertSame(['parse' => [], 'roles' => [$role]], $posted[0]['allowed_mentions']);
+        $this->assertArrayNotHasKey('content', $posted[1]);
+        $this->assertArrayNotHasKey('content', $posted[2]);
+    }
+
     public function testDoesNotPingAnAssigneeWithoutAccess()
     {
         $outsider = factory(User::class)->create();

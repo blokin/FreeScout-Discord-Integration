@@ -11,6 +11,8 @@ use Modules\DiscordIntegration\Services\Settings;
 
 class SettingsTest extends ModuleTestCase
 {
+    const ROLE = '100000000000000020';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -25,7 +27,9 @@ class SettingsTest extends ModuleTestCase
                 'id' => self::CHANNEL, 'guild_id' => self::SERVER, 'name' => 'support', 'type' => 0, 'permission_overwrites' => [],
             ],
             '/guilds/'.self::SERVER.'/roles' => [
-                ['id' => self::SERVER, 'permissions' => (string) Permissions::required()],
+                ['id' => self::SERVER, 'name' => '@everyone', 'permissions' => (string) Permissions::required()],
+                ['id' => self::ROLE, 'name' => 'Helpers', 'permissions' => '0', 'mentionable' => true],
+                ['id' => '100000000000000078', 'name' => 'Some Bot', 'permissions' => '0', 'managed' => true],
             ],
             '/guilds/'.self::SERVER.'/members/'.self::BOT => ['roles' => [], 'user' => ['id' => self::BOT]],
             '/applications/'.self::APPLICATION.'/commands' => [],
@@ -97,6 +101,36 @@ class SettingsTest extends ModuleTestCase
 
         $this->post($url, ['channel_id' => '']);
         $this->assertNull(Channel::forMailbox($mailbox->id));
+    }
+
+    public function testChoosesARoleToPing()
+    {
+        $mailbox = factory(Mailbox::class)->create();
+        $this->loginAs(User::ROLE_ADMIN);
+        $url = route('discordintegration.mailbox', ['id' => $mailbox->id]);
+
+        $page = $this->get($url);
+        $this->assertPageShows('@Helpers', $page);
+        $this->assertPageHides('@everyone', $page);
+        $this->assertPageHides('Some Bot', $page);
+
+        // Neither @everyone nor a role from elsewhere is accepted.
+        foreach ([self::SERVER, '100000000000000099'] as $wrong) {
+            $this->post($url, ['channel_id' => self::CHANNEL, 'ping_role_id' => $wrong])->assertSessionHas('flash_error');
+        }
+        $this->assertNull(Channel::forMailbox($mailbox->id));
+
+        $data = ['channel_id' => self::CHANNEL, 'ping_role_id' => self::ROLE, 'enabled' => 1];
+        $this->post($url, $data)->assertSessionMissing('flash_warning');
+        $this->assertSame(self::ROLE, Channel::forMailbox($mailbox->id)->ping_role_id);
+        $this->assertPageShows('value="'.self::ROLE.'"  selected', $this->get($url));
+
+        $this->discord->answers['/guilds/'.self::SERVER.'/roles'][1]['mentionable'] = false;
+        $this->post($url, $data);
+        $this->assertStringContainsString('Helpers', session('flash_warning'));
+
+        $this->post($url, ['ping_role_id' => ''] + $data);
+        $this->assertNull(Channel::forMailbox($mailbox->id)->ping_role_id);
     }
 
     public function testTwoMailboxesCannotShareAChannel()

@@ -24,11 +24,11 @@ class Discord
     }
 
     /**
-     * Text channels in every server the bot was added to, grouped by server name.
+     * Text channels and roles in every server the bot was added to, grouped by server name.
      *
-     * @return array [server name => [channel ID => channel name]]
+     * @return array [server name => ['channels' => [ID => name], 'roles' => [ID => name]]]
      */
-    public function textChannels()
+    public function servers()
     {
         $servers = [];
         foreach ($this->asBot('GET', '/users/@me/guilds') as $guild) {
@@ -41,7 +41,10 @@ class Discord
             asort($channels);
             // Two servers can share a name.
             $label = isset($servers[$guild['name']]) ? $guild['name'].' ('.$guild['id'].')' : $guild['name'];
-            $servers[$label] = $channels;
+            $servers[$label] = [
+                'channels' => $channels,
+                'roles'    => array_column($this->pingableRoles($guild['id'], $this->roles($guild['id'])), 'name', 'id'),
+            ];
         }
 
         return $servers;
@@ -52,18 +55,28 @@ class Discord
         return $this->asBot('GET', '/channels/'.$channel_id);
     }
 
-    /**
-     * Names of the permissions the bot still needs in a channel.
-     */
-    public function missingPermissions(array $channel)
+    public function roles($guild_id)
     {
-        $guild = '/guilds/'.$channel['guild_id'];
+        return $this->asBot('GET', '/guilds/'.$guild_id.'/roles');
+    }
 
-        return Permissions::missing(
-            $channel,
-            $this->asBot('GET', $guild.'/roles'),
-            $this->asBot('GET', $guild.'/members/'.$this->bot()['id'])
-        );
+    /**
+     * The roles that can be chosen for pings: not @everyone, nor the roles that belong to bots.
+     */
+    public function pingableRoles($guild_id, array $roles)
+    {
+        return array_filter($roles, function ($role) use ($guild_id) {
+            // The @everyone role has the same ID as the server.
+            return $role['id'] !== $guild_id && empty($role['managed']);
+        });
+    }
+
+    /**
+     * The bot as a member of a server, with its roles.
+     */
+    public function botMember($guild_id)
+    {
+        return $this->asBot('GET', '/guilds/'.$guild_id.'/members/'.$this->bot()['id']);
     }
 
     /**
@@ -93,7 +106,7 @@ class Discord
         return $this->asBot('POST', '/channels/'.$channel_id.'/messages', ['json' => $message + [
             'nonce'            => $key,
             'enforce_nonce'    => true,
-            // Text in a ticket must never ping anyone. A message can name the people it may ping.
+            // Text in a ticket must never ping anyone. A message can name the people or roles it may ping.
             'allowed_mentions' => ['parse' => []],
         ]]);
     }
@@ -147,7 +160,7 @@ class Discord
 
     protected function request($method, $path, array $options = [])
     {
-        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.2.1)';
+        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.2.2)';
         $options['http_errors'] = false;
         $url = rtrim(config('discordintegration.api_url'), '/').$path;
 

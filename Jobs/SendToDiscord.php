@@ -76,13 +76,13 @@ class SendToDiscord implements ShouldQueue
                 continue;
             }
 
-            $ping = $this->assigneeToPing($conversation, $message->thread);
+            $ping = $this->ping($conversation, $channel, $message->thread);
             foreach (Formatter::parts($message->thread, $conversation) as $i => $part) {
                 if ($i < $message->parts_sent) {
                     continue;
                 }
-                if ($i === 0 && $ping) {
-                    $part += ['content' => '<@'.$ping.'>', 'allowed_mentions' => ['parse' => [], 'users' => [$ping]]];
+                if ($i === 0) {
+                    $part += $ping;
                 }
                 try {
                     $this->post($discord, $conversation, $channel, $part, 'fs-'.$message->id.'-'.$i);
@@ -102,11 +102,30 @@ class SendToDiscord implements ShouldQueue
     }
 
     /**
+     * The part of a Discord message that pings whoever should look at it.
+     */
+    protected function ping($conversation, $channel, $thread)
+    {
+        if ($conversation->user_id) {
+            $id = $this->assigneeToPing($conversation, $thread);
+
+            return $id ? ['content' => '<@'.$id.'>', 'allowed_mentions' => ['parse' => [], 'users' => [$id]]] : [];
+        }
+
+        $id = $channel->ping_role_id;
+        if (!$id || (int) $thread->type !== Thread::TYPE_CUSTOMER) {
+            return [];
+        }
+
+        return ['content' => '<@&'.$id.'>', 'allowed_mentions' => ['parse' => [], 'roles' => [$id]]];
+    }
+
+    /**
      * The Discord ID of the staff member the ticket is assigned to, unless they wrote the message themselves.
      */
     protected function assigneeToPing($conversation, $thread)
     {
-        $user = $conversation->user_id ? User::find($conversation->user_id) : null;
+        $user = User::find($conversation->user_id);
         // A ping also adds the person to the thread, so they must be allowed to see the ticket.
         if (!$user || !$user->isActive() || !$conversation->mailbox->userHasAccess($user->id, $user)) {
             return null;
