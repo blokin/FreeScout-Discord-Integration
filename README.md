@@ -50,6 +50,7 @@ By default Discord only shows these commands to people with the **Manage Threads
 - Private notes, drafts and spam are never sent. Attachments are listed by name only.
 - Staff replies use the sender name that customers see in emails, set under **From Name** in the mailbox's settings.
 - Staff who linked their account and have access to the mailbox are added to the thread. Anyone with **Manage Threads** can also find it in the channel's thread list.
+- The staff member a ticket is assigned to is pinged for every message in it, except their own. Nobody is pinged while a ticket is unassigned.
 
 If Discord can't be reached, FreeScout keeps trying for about a day. Other problems, such as a missing permission, are shown on the mailbox's **Discord** page.
 

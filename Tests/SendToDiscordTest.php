@@ -158,6 +158,42 @@ class SendToDiscordTest extends ModuleTestCase
         $this->assertSame(['hello'], $this->descriptions());
     }
 
+    public function testPingsTheAssigneeExceptForTheirOwnReplies()
+    {
+        $other = factory(User::class)->create();
+        $this->mailbox->users()->sync([$this->staff->id, $other->id]);
+        Account::create(['user_id' => $this->staff->id, 'discord_id' => self::PERSON]);
+
+        $this->customerWrites('unassigned @everyone');
+        $this->conversation->user_id = $this->staff->id;
+        $this->conversation->save();
+        $this->customerWrites(str_repeat('long ', 1000));
+        $this->conversation->createUserThread($this->staff, 'my own reply');
+        $this->conversation->createUserThread($other, 'a colleague replies');
+
+        $posted = $this->discord->posted(self::TICKET);
+        $pings = array_map(function ($body) {
+            return $body['content'] ?? '';
+        }, $posted);
+        // The long message has two parts and pings only once.
+        $ping = '<@'.self::PERSON.'>';
+        $this->assertSame(['', $ping, '', '', $ping], $pings);
+        $this->assertSame(['parse' => [], 'users' => [self::PERSON]], $posted[1]['allowed_mentions']);
+        $this->assertSame(['parse' => []], $posted[0]['allowed_mentions']);
+    }
+
+    public function testDoesNotPingAnAssigneeWithoutAccess()
+    {
+        $outsider = factory(User::class)->create();
+        Account::create(['user_id' => $outsider->id, 'discord_id' => self::PERSON]);
+        $this->conversation->user_id = $outsider->id;
+        $this->conversation->save();
+
+        $this->customerWrites('hello');
+
+        $this->assertArrayNotHasKey('content', $this->discord->posted(self::TICKET)[0]);
+    }
+
     public function testRecreatesADeletedThread()
     {
         $this->customerWrites('one');

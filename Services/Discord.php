@@ -93,7 +93,7 @@ class Discord
         return $this->asBot('POST', '/channels/'.$channel_id.'/messages', ['json' => $message + [
             'nonce'            => $key,
             'enforce_nonce'    => true,
-            // Text in a ticket must never ping anyone.
+            // Text in a ticket must never ping anyone. A message can name the people it may ping.
             'allowed_mentions' => ['parse' => []],
         ]]);
     }
@@ -147,7 +147,7 @@ class Discord
 
     protected function request($method, $path, array $options = [])
     {
-        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.2.0)';
+        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.2.1)';
         $options['http_errors'] = false;
         $url = rtrim(config('discordintegration.api_url'), '/').$path;
 

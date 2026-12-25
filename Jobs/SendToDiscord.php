@@ -3,6 +3,8 @@
 namespace Modules\DiscordIntegration\Jobs;
 
 use App\Conversation;
+use App\Thread;
+use App\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -74,9 +76,13 @@ class SendToDiscord implements ShouldQueue
                 continue;
             }
 
+            $ping = $this->assigneeToPing($conversation, $message->thread);
             foreach (Formatter::parts($message->thread, $conversation) as $i => $part) {
                 if ($i < $message->parts_sent) {
                     continue;
+                }
+                if ($i === 0 && $ping) {
+                    $part += ['content' => '<@'.$ping.'>', 'allowed_mentions' => ['parse' => [], 'users' => [$ping]]];
                 }
                 try {
                     $this->post($discord, $conversation, $channel, $part, 'fs-'.$message->id.'-'.$i);
@@ -93,6 +99,24 @@ class SendToDiscord implements ShouldQueue
             }
             $message->update(['status' => Message::SENT]);
         }
+    }
+
+    /**
+     * The Discord ID of the staff member the ticket is assigned to, unless they wrote the message themselves.
+     */
+    protected function assigneeToPing($conversation, $thread)
+    {
+        $user = $conversation->user_id ? User::find($conversation->user_id) : null;
+        // A ping also adds the person to the thread, so they must be allowed to see the ticket.
+        if (!$user || !$user->isActive() || !$conversation->mailbox->userHasAccess($user->id, $user)) {
+            return null;
+        }
+        if ((int) $thread->type === Thread::TYPE_MESSAGE && $thread->created_by_user_id == $user->id) {
+            return null;
+        }
+        $account = Account::forUser($user->id);
+
+        return $account ? $account->discord_id : null;
     }
 
     protected function post(Discord $discord, $conversation, $channel, array $part, $key)
