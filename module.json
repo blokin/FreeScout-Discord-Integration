@@ -1,6 +1,6 @@
 {
-    "name": "Discord Tickets",
-    "alias": "discordtickets",
+    "name": "Discord Integration",
+    "alias": "discordintegration",
     "description": "Open, reply to and manage support tickets from private Discord threads.",
     "version": "0.1.0",
     "detailsUrl": "https://github.com/blokin/FreeScout-Discord-Integration",
@@ -13,7 +13,7 @@
     "active": 0,
     "order": 0,
     "providers": [
-        "Modules\\DiscordTickets\\Providers\\DiscordTicketsServiceProvider"
+        "Modules\\DiscordIntegration\\Providers\\DiscordIntegrationServiceProvider"
     ],
     "aliases": {},
     "files": [

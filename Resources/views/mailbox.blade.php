@@ -24,7 +24,7 @@
     <div class="row-container form-container">
         @if (!$has_bot)
             <div class="alert alert-info">
-                <a href="{{ route('settings', ['section' => 'discordtickets']) }}">{{ __('Set up the Discord bot') }}</a> {{ __('before choosing a channel.') }}
+                <a href="{{ route('settings', ['section' => 'discordintegration']) }}">{{ __('Set up the Discord bot') }}</a> {{ __('before choosing a channel.') }}
             </div>
         @else
             @if ($error)

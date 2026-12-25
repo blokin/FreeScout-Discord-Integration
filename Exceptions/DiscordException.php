@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\DiscordTickets\Exceptions;
+namespace Modules\DiscordIntegration\Exceptions;
 
 class DiscordException extends \Exception
 {

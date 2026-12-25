@@ -1,11 +1,11 @@
 <?php
 
-namespace Modules\DiscordTickets\Tests;
+namespace Modules\DiscordIntegration\Tests;
 
 use App\Option;
 use App\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
-use Modules\DiscordTickets\Services\Discord;
+use Modules\DiscordIntegration\Services\Discord;
 use Tests\TestCase;
 
 abstract class ModuleTestCase extends TestCase
@@ -29,10 +29,10 @@ abstract class ModuleTestCase extends TestCase
         $keys = sodium_crypto_sign_keypair();
         $this->signing_key = sodium_crypto_sign_secretkey($keys);
 
-        Option::set('discordtickets.application_id', self::APPLICATION);
-        Option::set('discordtickets.public_key', bin2hex(sodium_crypto_sign_publickey($keys)));
-        Option::set('discordtickets.bot_token', encrypt('bot-token'));
-        Option::set('discordtickets.client_secret', encrypt('client-secret'));
+        Option::set('discordintegration.application_id', self::APPLICATION);
+        Option::set('discordintegration.public_key', bin2hex(sodium_crypto_sign_publickey($keys)));
+        Option::set('discordintegration.bot_token', encrypt('bot-token'));
+        Option::set('discordintegration.client_secret', encrypt('client-secret'));
 
         $this->discord = new FakeDiscord();
         $this->app->instance(Discord::class, $this->discord);

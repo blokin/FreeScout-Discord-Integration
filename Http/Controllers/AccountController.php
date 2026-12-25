@@ -1,24 +1,24 @@
 <?php
 
-namespace Modules\DiscordTickets\Http\Controllers;
+namespace Modules\DiscordIntegration\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Modules\DiscordTickets\Entities\Account;
-use Modules\DiscordTickets\Exceptions\DiscordException;
-use Modules\DiscordTickets\Services\Discord;
-use Modules\DiscordTickets\Services\Settings;
+use Modules\DiscordIntegration\Entities\Account;
+use Modules\DiscordIntegration\Exceptions\DiscordException;
+use Modules\DiscordIntegration\Services\Discord;
+use Modules\DiscordIntegration\Services\Settings;
 
 /**
  * Links the logged-in FreeScout user to their own Discord account.
  */
 class AccountController extends Controller
 {
-    const STATE_KEY = 'discordtickets.oauth_state';
+    const STATE_KEY = 'discordintegration.oauth_state';
 
     public function show()
     {
-        return view('discordtickets::account', [
+        return view('discordintegration::account', [
             'user'      => auth()->user(),
             'account'   => Account::forUser(auth()->id()),
             'has_login' => Settings::hasLogin(),
@@ -35,11 +35,11 @@ class AccountController extends Controller
         $state = bin2hex(random_bytes(20));
         $request->session()->put(self::STATE_KEY, $state);
 
-        return redirect()->away(config('discordtickets.authorize_url').'?'.http_build_query([
+        return redirect()->away(config('discordintegration.authorize_url').'?'.http_build_query([
             'response_type' => 'code',
             'client_id'     => Settings::applicationId(),
             'scope'         => 'identify',
-            'redirect_uri'  => route('discordtickets.account.callback'),
+            'redirect_uri'  => route('discordintegration.account.callback'),
             'state'         => $state,
             'prompt'        => 'consent',
         ]));
@@ -59,7 +59,7 @@ class AccountController extends Controller
         }
 
         try {
-            $discord_user = $discord->userFromCode($code, route('discordtickets.account.callback'));
+            $discord_user = $discord->userFromCode($code, route('discordintegration.account.callback'));
         } catch (DiscordException $e) {
             return $this->back()->with('flash_error', $e->getMessage());
         }
@@ -89,6 +89,6 @@ class AccountController extends Controller
 
     protected function back()
     {
-        return redirect()->route('discordtickets.account');
+        return redirect()->route('discordintegration.account');
     }
 }

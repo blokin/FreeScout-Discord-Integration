@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\DiscordTickets\Entities;
+namespace Modules\DiscordIntegration\Entities;
 
 use Illuminate\Database\Eloquent\Model;
 
@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Channel extends Model
 {
-    protected $table = 'discordtickets_channels';
+    protected $table = 'discordintegration_channels';
 
     protected $fillable = ['mailbox_id', 'guild_id', 'channel_id', 'channel_name', 'enabled'];
 

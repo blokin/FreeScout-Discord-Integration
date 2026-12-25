@@ -1,12 +1,12 @@
 <?php
 
-namespace Modules\DiscordTickets\Http\Controllers;
+namespace Modules\DiscordIntegration\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Modules\DiscordTickets\Entities\Account;
-use Modules\DiscordTickets\Services\Settings;
-use Modules\DiscordTickets\Services\Signature;
+use Modules\DiscordIntegration\Entities\Account;
+use Modules\DiscordIntegration\Services\Settings;
+use Modules\DiscordIntegration\Services\Signature;
 
 /**
  * Answers slash commands. Discord must get a reply within 3 seconds.
@@ -70,7 +70,7 @@ class InteractionController extends Controller
                 'type'  => 2,
                 'style' => 5,
                 'label' => __('Open FreeScout'),
-                'url'   => route('discordtickets.account'),
+                'url'   => route('discordintegration.account'),
             ]],
         ]]);
     }

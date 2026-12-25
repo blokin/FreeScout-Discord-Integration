@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\DiscordTickets\Services;
+namespace Modules\DiscordIntegration\Services;
 
 /**
  * Works out what the bot may do in a channel.

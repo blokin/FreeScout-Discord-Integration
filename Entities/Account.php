@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\DiscordTickets\Entities;
+namespace Modules\DiscordIntegration\Entities;
 
 use App\User;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Account extends Model
 {
-    protected $table = 'discordtickets_accounts';
+    protected $table = 'discordintegration_accounts';
 
     protected $fillable = ['user_id', 'discord_id', 'discord_name'];
 

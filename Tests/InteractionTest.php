@@ -1,9 +1,9 @@
 <?php
 
-namespace Modules\DiscordTickets\Tests;
+namespace Modules\DiscordIntegration\Tests;
 
 use App\User;
-use Modules\DiscordTickets\Entities\Account;
+use Modules\DiscordIntegration\Entities\Account;
 
 class InteractionTest extends ModuleTestCase
 {
@@ -16,7 +16,7 @@ class InteractionTest extends ModuleTestCase
             'CONTENT_TYPE'               => 'application/json',
         ];
 
-        return $this->call('POST', route('discordtickets.interactions'), [], [], [], $headers, $body);
+        return $this->call('POST', route('discordintegration.interactions'), [], [], [], $headers, $body);
     }
 
     protected function command($name)
@@ -40,7 +40,7 @@ class InteractionTest extends ModuleTestCase
 
     public function testRejectsEverythingWithoutAPublicKey()
     {
-        \App\Option::set('discordtickets.public_key', '');
+        \App\Option::set('discordintegration.public_key', '');
         $this->send(['type' => 1])->assertStatus(401);
     }
 
@@ -49,7 +49,7 @@ class InteractionTest extends ModuleTestCase
         $data = $this->command('login')->assertStatus(200)->json()['data'];
 
         $this->assertSame(64, $data['flags']);
-        $this->assertSame(route('discordtickets.account'), $data['components'][0]['components'][0]['url']);
+        $this->assertSame(route('discordintegration.account'), $data['components'][0]['components'][0]['url']);
     }
 
     public function testLoginNamesTheLinkedUser()

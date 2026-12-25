@@ -1,4 +1,4 @@
-# Discord Tickets for FreeScout
+# Discord Integration for FreeScout
 
 Two-way Discord integration for FreeScout: open, reply to and manage support tickets from private Discord threads.
 
@@ -18,8 +18,8 @@ Two-way Discord integration for FreeScout: open, reply to and manage support tic
 ## Install
 
 1. Download this repository as a ZIP file and extract it into FreeScout's `Modules` folder.
-2. Rename the extracted folder to exactly `DiscordTickets`.
-3. In FreeScout, open **Manage > Modules** and activate **Discord Tickets**.
+2. Rename the extracted folder to exactly `DiscordIntegration`.
+3. In FreeScout, open **Manage > Modules** and activate **Discord Integration**.
 
 ## Set up the Discord bot
 
@@ -48,7 +48,7 @@ By default Discord only shows these commands to people with the **Manage Threads
 The tests run inside a FreeScout copy that has its development packages, a test database, and this module installed and active:
 
 ```
-vendor/bin/phpunit Modules/DiscordTickets/Tests
+vendor/bin/phpunit Modules/DiscordIntegration/Tests
 ```
 
 ## License

@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\DiscordTickets\Services;
+namespace Modules\DiscordIntegration\Services;
 
 use App\Option;
 
@@ -9,36 +9,36 @@ use App\Option;
  */
 class Settings
 {
-    const SECTION = 'discordtickets';
+    const SECTION = 'discordintegration';
 
     public static function all()
     {
         return [
-            'discordtickets.application_id' => self::applicationId(),
-            'discordtickets.public_key'     => self::publicKey(),
-            'discordtickets.bot_token'      => self::botToken(),
-            'discordtickets.client_secret'  => self::clientSecret(),
+            'discordintegration.application_id' => self::applicationId(),
+            'discordintegration.public_key'     => self::publicKey(),
+            'discordintegration.bot_token'      => self::botToken(),
+            'discordintegration.client_secret'  => self::clientSecret(),
         ];
     }
 
     public static function applicationId()
     {
-        return (string) Option::get('discordtickets.application_id', '');
+        return (string) Option::get('discordintegration.application_id', '');
     }
 
     public static function publicKey()
     {
-        return (string) Option::get('discordtickets.public_key', '');
+        return (string) Option::get('discordintegration.public_key', '');
     }
 
     public static function botToken()
     {
-        return self::secret('discordtickets.bot_token');
+        return self::secret('discordintegration.bot_token');
     }
 
     public static function clientSecret()
     {
-        return self::secret('discordtickets.client_secret');
+        return self::secret('discordintegration.client_secret');
     }
 
     public static function hasBot()

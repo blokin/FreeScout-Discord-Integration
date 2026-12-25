@@ -1,10 +1,10 @@
 <?php
 
-namespace Modules\DiscordTickets\Services;
+namespace Modules\DiscordIntegration\Services;
 
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
-use Modules\DiscordTickets\Exceptions\DiscordException;
+use Modules\DiscordIntegration\Exceptions\DiscordException;
 
 /**
  * Calls Discord's HTTP API.
@@ -115,7 +115,7 @@ class Discord
     {
         $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.1.0)';
         $options['http_errors'] = false;
-        $url = rtrim(config('discordtickets.api_url'), '/').$path;
+        $url = rtrim(config('discordintegration.api_url'), '/').$path;
 
         try {
             $response = (new Client())->request($method, $url, \Helper::setGuzzleDefaultOptions($options));

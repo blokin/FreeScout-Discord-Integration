@@ -1,18 +1,18 @@
 <?php
 
-namespace Modules\DiscordTickets\Providers;
+namespace Modules\DiscordIntegration\Providers;
 
 use Illuminate\Support\ServiceProvider;
-use Modules\DiscordTickets\Entities\Account;
-use Modules\DiscordTickets\Services\Settings;
+use Modules\DiscordIntegration\Entities\Account;
+use Modules\DiscordIntegration\Services\Settings;
 
-class DiscordTicketsServiceProvider extends ServiceProvider
+class DiscordIntegrationServiceProvider extends ServiceProvider
 {
     public function boot()
     {
         $this->loadMigrationsFrom(__DIR__.'/../Database/Migrations');
-        $this->loadViewsFrom(__DIR__.'/../Resources/views', 'discordtickets');
-        $this->loadTranslationsFrom(__DIR__.'/../Resources/lang', 'discordtickets');
+        $this->loadViewsFrom(__DIR__.'/../Resources/views', 'discordintegration');
+        $this->loadTranslationsFrom(__DIR__.'/../Resources/lang', 'discordintegration');
 
         $this->addSettingsSection();
         $this->addMenuItems();
@@ -29,7 +29,7 @@ class DiscordTicketsServiceProvider extends ServiceProvider
 
     public function register()
     {
-        $this->mergeConfigFrom(__DIR__.'/../Config/config.php', 'discordtickets');
+        $this->mergeConfigFrom(__DIR__.'/../Config/config.php', 'discordintegration');
     }
 
     protected function addSettingsSection()
@@ -51,14 +51,14 @@ class DiscordTicketsServiceProvider extends ServiceProvider
 
             return [
                 'settings' => [
-                    'discordtickets.bot_token'     => ['safe_password' => true, 'encrypt' => true],
-                    'discordtickets.client_secret' => ['safe_password' => true, 'encrypt' => true],
+                    'discordintegration.bot_token'     => ['safe_password' => true, 'encrypt' => true],
+                    'discordintegration.client_secret' => ['safe_password' => true, 'encrypt' => true],
                 ],
             ];
         }, 20, 2);
 
         \Eventy::addFilter('settings.view', function ($view, $section) {
-            return $section === Settings::SECTION ? 'discordtickets::settings' : $view;
+            return $section === Settings::SECTION ? 'discordintegration::settings' : $view;
         }, 20, 2);
     }
 
@@ -66,14 +66,14 @@ class DiscordTicketsServiceProvider extends ServiceProvider
     {
         \Eventy::addAction('mailboxes.settings.menu', function ($mailbox) {
             if (auth()->user()->isAdmin()) {
-                echo view('discordtickets::partials/mailbox_menu', ['mailbox' => $mailbox])->render();
+                echo view('discordintegration::partials/mailbox_menu', ['mailbox' => $mailbox])->render();
             }
         }, 80);
 
         // Everyone links their own account, so this is not shown on other people's profiles.
         \Eventy::addAction('user.profile.menu.after_profile', function ($user) {
             if ($user->id == auth()->id()) {
-                echo view('discordtickets::partials/profile_menu')->render();
+                echo view('discordintegration::partials/profile_menu')->render();
             }
         });
     }

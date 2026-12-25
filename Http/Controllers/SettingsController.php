@@ -1,11 +1,11 @@
 <?php
 
-namespace Modules\DiscordTickets\Http\Controllers;
+namespace Modules\DiscordIntegration\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Modules\DiscordTickets\Exceptions\DiscordException;
-use Modules\DiscordTickets\Services\Discord;
-use Modules\DiscordTickets\Services\Settings;
+use Modules\DiscordIntegration\Exceptions\DiscordException;
+use Modules\DiscordIntegration\Services\Discord;
+use Modules\DiscordIntegration\Services\Settings;
 
 class SettingsController extends Controller
 {

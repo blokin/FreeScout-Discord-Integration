@@ -1,14 +1,14 @@
 <?php
 
-namespace Modules\DiscordTickets\Http\Controllers;
+namespace Modules\DiscordIntegration\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Mailbox;
 use Illuminate\Http\Request;
-use Modules\DiscordTickets\Entities\Channel;
-use Modules\DiscordTickets\Exceptions\DiscordException;
-use Modules\DiscordTickets\Services\Discord;
-use Modules\DiscordTickets\Services\Settings;
+use Modules\DiscordIntegration\Entities\Channel;
+use Modules\DiscordIntegration\Exceptions\DiscordException;
+use Modules\DiscordIntegration\Services\Discord;
+use Modules\DiscordIntegration\Services\Settings;
 
 class MailboxController extends Controller
 {
@@ -26,7 +26,7 @@ class MailboxController extends Controller
             }
         }
 
-        return view('discordtickets::mailbox', [
+        return view('discordintegration::mailbox', [
             'mailbox' => $mailbox,
             'channel' => Channel::forMailbox($mailbox->id),
             'has_bot' => Settings::hasBot(),
@@ -38,7 +38,7 @@ class MailboxController extends Controller
     public function save($id, Request $request, Discord $discord)
     {
         $mailbox = Mailbox::findOrFail($id);
-        $back = redirect()->route('discordtickets.mailbox', ['id' => $mailbox->id]);
+        $back = redirect()->route('discordintegration.mailbox', ['id' => $mailbox->id]);
 
         $request->validate(['channel_id' => 'nullable|digits_between:17,20']);
         $channel_id = (string) $request->channel_id;

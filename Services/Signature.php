@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\DiscordTickets\Services;
+namespace Modules\DiscordIntegration\Services;
 
 /**
  * Checks that a request really came from Discord.

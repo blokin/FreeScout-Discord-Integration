@@ -1,15 +1,15 @@
 <?php
 
-namespace Modules\DiscordTickets\Tests;
+namespace Modules\DiscordIntegration\Tests;
 
 use App\User;
-use Modules\DiscordTickets\Entities\Account;
+use Modules\DiscordIntegration\Entities\Account;
 
 class AccountTest extends ModuleTestCase
 {
     protected function connect()
     {
-        $location = $this->post(route('discordtickets.account.connect'))->assertStatus(302)->headers->get('Location');
+        $location = $this->post(route('discordintegration.account.connect'))->assertStatus(302)->headers->get('Location');
         parse_str(parse_url($location, PHP_URL_QUERY), $query);
 
         return $query;
@@ -17,7 +17,7 @@ class AccountTest extends ModuleTestCase
 
     protected function finish($state, $code = 'good-code')
     {
-        return $this->get(route('discordtickets.account.callback').'?'.http_build_query(['state' => $state, 'code' => $code]));
+        return $this->get(route('discordintegration.account.callback').'?'.http_build_query(['state' => $state, 'code' => $code]));
     }
 
     protected function setUp(): void
@@ -31,7 +31,7 @@ class AccountTest extends ModuleTestCase
 
     public function testGuestsMustLogIn()
     {
-        $this->get(route('discordtickets.account'))->assertRedirect(route('login'));
+        $this->get(route('discordintegration.account'))->assertRedirect(route('login'));
         $this->finish('anything')->assertRedirect(route('login'));
     }
 
@@ -40,12 +40,12 @@ class AccountTest extends ModuleTestCase
         $user = $this->loginAs();
         $query = $this->connect();
         $this->assertSame('identify', $query['scope']);
-        $this->assertSame(route('discordtickets.account.callback'), $query['redirect_uri']);
+        $this->assertSame(route('discordintegration.account.callback'), $query['redirect_uri']);
 
         $this->finish($query['state'])->assertSessionHas('flash_success');
 
         $this->assertSame(self::PERSON, Account::forUser($user->id)->discord_id);
-        $this->assertPageShows('sam', $this->get(route('discordtickets.account')));
+        $this->assertPageShows('sam', $this->get(route('discordintegration.account')));
     }
 
     public function testRejectsAWrongOrReusedState()
@@ -78,7 +78,7 @@ class AccountTest extends ModuleTestCase
         $user = $this->loginAs();
         Account::create(['user_id' => $user->id, 'discord_id' => self::PERSON]);
 
-        $this->post(route('discordtickets.account.disconnect'));
+        $this->post(route('discordintegration.account.disconnect'));
 
         $this->assertNull(Account::forUser($user->id));
     }

@@ -4,12 +4,12 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-class CreateDiscordticketsTables extends Migration
+class CreateDiscordintegrationTables extends Migration
 {
     public function up()
     {
         // Which Discord channel each mailbox uses.
-        Schema::create('discordtickets_channels', function (Blueprint $table) {
+        Schema::create('discordintegration_channels', function (Blueprint $table) {
             $table->increments('id');
             $table->unsignedInteger('mailbox_id')->unique();
             // Discord IDs are 64-bit numbers. They are kept as strings to avoid losing digits.
@@ -21,7 +21,7 @@ class CreateDiscordticketsTables extends Migration
         });
 
         // Which Discord account each FreeScout user has linked.
-        Schema::create('discordtickets_accounts', function (Blueprint $table) {
+        Schema::create('discordintegration_accounts', function (Blueprint $table) {
             $table->increments('id');
             $table->unsignedInteger('user_id')->unique();
             $table->string('discord_id', 20)->unique();
@@ -32,7 +32,7 @@ class CreateDiscordticketsTables extends Migration
 
     public function down()
     {
-        Schema::dropIfExists('discordtickets_accounts');
-        Schema::dropIfExists('discordtickets_channels');
+        Schema::dropIfExists('discordintegration_accounts');
+        Schema::dropIfExists('discordintegration_channels');
     }
 }

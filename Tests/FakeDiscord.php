@@ -1,9 +1,9 @@
 <?php
 
-namespace Modules\DiscordTickets\Tests;
+namespace Modules\DiscordIntegration\Tests;
 
-use Modules\DiscordTickets\Exceptions\DiscordException;
-use Modules\DiscordTickets\Services\Discord;
+use Modules\DiscordIntegration\Exceptions\DiscordException;
+use Modules\DiscordIntegration\Services\Discord;
 
 /**
  * Answers API calls from a list instead of the network, and records them.

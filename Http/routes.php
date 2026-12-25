@@ -1,21 +1,21 @@
 <?php
 
-Route::group(['middleware' => 'web', 'prefix' => \Helper::getSubdirectory(), 'namespace' => 'Modules\DiscordTickets\Http\Controllers'], function () {
+Route::group(['middleware' => 'web', 'prefix' => \Helper::getSubdirectory(), 'namespace' => 'Modules\DiscordIntegration\Http\Controllers'], function () {
     Route::group(['middleware' => ['auth', 'roles'], 'roles' => ['admin']], function () {
-        Route::post('/discord-tickets/check', 'SettingsController@check')->name('discordtickets.check');
-        Route::get('/mailbox/discord-tickets/{id}', 'MailboxController@edit')->name('discordtickets.mailbox');
-        Route::post('/mailbox/discord-tickets/{id}', 'MailboxController@save');
+        Route::post('/discord-integration/check', 'SettingsController@check')->name('discordintegration.check');
+        Route::get('/mailbox/discord-integration/{id}', 'MailboxController@edit')->name('discordintegration.mailbox');
+        Route::post('/mailbox/discord-integration/{id}', 'MailboxController@save');
     });
 
     Route::group(['middleware' => 'auth'], function () {
-        Route::get('/discord-tickets/account', 'AccountController@show')->name('discordtickets.account');
-        Route::post('/discord-tickets/account/connect', 'AccountController@connect')->name('discordtickets.account.connect');
-        Route::get('/discord-tickets/account/callback', 'AccountController@callback')->name('discordtickets.account.callback');
-        Route::post('/discord-tickets/account/disconnect', 'AccountController@disconnect')->name('discordtickets.account.disconnect');
+        Route::get('/discord-integration/account', 'AccountController@show')->name('discordintegration.account');
+        Route::post('/discord-integration/account/connect', 'AccountController@connect')->name('discordintegration.account.connect');
+        Route::get('/discord-integration/account/callback', 'AccountController@callback')->name('discordintegration.account.callback');
+        Route::post('/discord-integration/account/disconnect', 'AccountController@disconnect')->name('discordintegration.account.disconnect');
     });
 });
 
 // Called by Discord, so it has no session or CSRF token. The controller checks Discord's signature instead.
-Route::group(['middleware' => 'open', 'prefix' => \Helper::getSubdirectory(), 'namespace' => 'Modules\DiscordTickets\Http\Controllers'], function () {
-    Route::post('/discord-tickets/interactions', 'InteractionController@handle')->name('discordtickets.interactions');
+Route::group(['middleware' => 'open', 'prefix' => \Helper::getSubdirectory(), 'namespace' => 'Modules\DiscordIntegration\Http\Controllers'], function () {
+    Route::post('/discord-integration/interactions', 'InteractionController@handle')->name('discordintegration.interactions');
 });

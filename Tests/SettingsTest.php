@@ -1,13 +1,13 @@
 <?php
 
-namespace Modules\DiscordTickets\Tests;
+namespace Modules\DiscordIntegration\Tests;
 
 use App\Mailbox;
 use App\Option;
 use App\User;
-use Modules\DiscordTickets\Entities\Channel;
-use Modules\DiscordTickets\Services\Permissions;
-use Modules\DiscordTickets\Services\Settings;
+use Modules\DiscordIntegration\Entities\Channel;
+use Modules\DiscordIntegration\Services\Permissions;
+use Modules\DiscordIntegration\Services\Settings;
 
 class SettingsTest extends ModuleTestCase
 {
@@ -37,8 +37,8 @@ class SettingsTest extends ModuleTestCase
         $mailbox = factory(Mailbox::class)->create();
         $this->loginAs();
 
-        $this->get(route('discordtickets.mailbox', ['id' => $mailbox->id]))->assertStatus(403);
-        $this->post(route('discordtickets.check'))->assertStatus(403);
+        $this->get(route('discordintegration.mailbox', ['id' => $mailbox->id]))->assertStatus(403);
+        $this->post(route('discordintegration.check'))->assertStatus(403);
     }
 
     public function testSecretsAreEncryptedHiddenAndKept()
@@ -53,23 +53,23 @@ class SettingsTest extends ModuleTestCase
 
         // The page sends the asterisks back when a secret was not changed.
         $this->post($url, ['settings' => [
-            'discordtickets.application_id' => '100000000000000055',
-            'discordtickets.public_key'     => str_repeat('ab', 32),
-            'discordtickets.bot_token'      => '*********',
-            'discordtickets.client_secret'  => 'new-secret',
+            'discordintegration.application_id' => '100000000000000055',
+            'discordintegration.public_key'     => str_repeat('ab', 32),
+            'discordintegration.bot_token'      => '*********',
+            'discordintegration.client_secret'  => 'new-secret',
         ]])->assertStatus(302);
 
         Option::$cache = [];
         $this->assertSame('100000000000000055', Settings::applicationId());
         $this->assertSame('bot-token', Settings::botToken());
         $this->assertSame('new-secret', Settings::clientSecret());
-        $this->assertNotSame('new-secret', Option::get('discordtickets.client_secret'));
+        $this->assertNotSame('new-secret', Option::get('discordintegration.client_secret'));
     }
 
     public function testCheckRegistersCommands()
     {
         $this->loginAs(User::ROLE_ADMIN);
-        $this->post(route('discordtickets.check'))->assertSessionHas('flash_success');
+        $this->post(route('discordintegration.check'))->assertSessionHas('flash_success');
 
         $names = [];
         foreach ($this->discord->calls as $call) {
@@ -84,7 +84,7 @@ class SettingsTest extends ModuleTestCase
     {
         $mailbox = factory(Mailbox::class)->create();
         $this->loginAs(User::ROLE_ADMIN);
-        $url = route('discordtickets.mailbox', ['id' => $mailbox->id]);
+        $url = route('discordintegration.mailbox', ['id' => $mailbox->id]);
 
         $page = $this->get($url);
         $this->assertPageShows('#support', $page);
@@ -105,8 +105,8 @@ class SettingsTest extends ModuleTestCase
         $second = factory(Mailbox::class)->create();
         $this->loginAs(User::ROLE_ADMIN);
 
-        $this->post(route('discordtickets.mailbox', ['id' => $first->id]), ['channel_id' => self::CHANNEL]);
-        $this->post(route('discordtickets.mailbox', ['id' => $second->id]), ['channel_id' => self::CHANNEL])->assertSessionHas('flash_error');
+        $this->post(route('discordintegration.mailbox', ['id' => $first->id]), ['channel_id' => self::CHANNEL]);
+        $this->post(route('discordintegration.mailbox', ['id' => $second->id]), ['channel_id' => self::CHANNEL])->assertSessionHas('flash_error');
 
         $this->assertNull(Channel::forMailbox($second->id));
     }
@@ -117,7 +117,7 @@ class SettingsTest extends ModuleTestCase
         $this->loginAs(User::ROLE_ADMIN);
         $this->discord->answers['/channels/'.self::CHANNEL]['type'] = 15;
 
-        $this->post(route('discordtickets.mailbox', ['id' => $mailbox->id]), ['channel_id' => self::CHANNEL])->assertSessionHas('flash_error');
+        $this->post(route('discordintegration.mailbox', ['id' => $mailbox->id]), ['channel_id' => self::CHANNEL])->assertSessionHas('flash_error');
 
         $this->assertNull(Channel::forMailbox($mailbox->id));
     }
@@ -130,7 +130,7 @@ class SettingsTest extends ModuleTestCase
             ['id' => self::SERVER, 'allow' => '0', 'deny' => (string) Permissions::MANAGE_THREADS],
         ];
 
-        $this->post(route('discordtickets.mailbox', ['id' => $mailbox->id]), ['channel_id' => self::CHANNEL]);
+        $this->post(route('discordintegration.mailbox', ['id' => $mailbox->id]), ['channel_id' => self::CHANNEL]);
 
         $this->assertStringContainsString('Manage Threads', session('flash_warning'));
         $this->assertStringNotContainsString('View Channel', session('flash_warning'));
