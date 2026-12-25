@@ -1,0 +1,32 @@
+<?php
+
+namespace Modules\DiscordTickets\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use Modules\DiscordTickets\Exceptions\DiscordException;
+use Modules\DiscordTickets\Services\Discord;
+use Modules\DiscordTickets\Services\Settings;
+
+class SettingsController extends Controller
+{
+    /**
+     * Test the saved bot token and set up the slash commands.
+     */
+    public function check(Discord $discord)
+    {
+        $back = redirect()->route('settings', ['section' => Settings::SECTION]);
+
+        if (!Settings::hasBot()) {
+            return $back->with('flash_error', __('Save the application ID and bot token first.'));
+        }
+
+        try {
+            $bot = $discord->bot();
+            $discord->registerCommands();
+        } catch (DiscordException $e) {
+            return $back->with('flash_error', $e->getMessage());
+        }
+
+        return $back->with('flash_success', __('Connected to Discord as :name. The /login and /logout commands are ready.', ['name' => $bot['username']]));
+    }
+}

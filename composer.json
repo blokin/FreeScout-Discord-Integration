@@ -1,0 +1,15 @@
+{
+    "name": "blokin/freescout-discord-integration",
+    "description": "Two-way Discord integration for FreeScout",
+    "type": "freescout-module",
+    "license": "AGPL-3.0-only",
+    "require": {
+        "php": ">=7.4",
+        "ext-sodium": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Modules\\DiscordTickets\\": ""
+        }
+    }
+}

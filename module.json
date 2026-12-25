@@ -1,0 +1,23 @@
+{
+    "name": "Discord Tickets",
+    "alias": "discordtickets",
+    "description": "Open, reply to and manage support tickets from private Discord threads.",
+    "version": "0.1.0",
+    "detailsUrl": "https://github.com/blokin/FreeScout-Discord-Integration",
+    "author": "blokin",
+    "authorUrl": "https://github.com/blokin",
+    "requiredAppVersion": "1.8.256",
+    "requiredPhpExtensions": "sodium",
+    "license": "AGPL-3.0",
+    "keywords": ["discord"],
+    "active": 0,
+    "order": 0,
+    "providers": [
+        "Modules\\DiscordTickets\\Providers\\DiscordTicketsServiceProvider"
+    ],
+    "aliases": {},
+    "files": [
+        "start.php"
+    ],
+    "requires": []
+}

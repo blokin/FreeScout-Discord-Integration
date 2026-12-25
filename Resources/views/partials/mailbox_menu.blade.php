@@ -1,0 +1,1 @@
+<li @if (Route::currentRouteName() == 'discordtickets.mailbox')class="active"@endif><a href="{{ route('discordtickets.mailbox', ['id' => $mailbox->id]) }}"><i class="glyphicon glyphicon-comment"></i> Discord</a></li>

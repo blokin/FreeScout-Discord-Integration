@@ -1,0 +1,136 @@
+<?php
+
+namespace Modules\DiscordTickets\Services;
+
+use GuzzleHttp\Client;
+use GuzzleHttp\Exception\GuzzleException;
+use Modules\DiscordTickets\Exceptions\DiscordException;
+
+/**
+ * Calls Discord's HTTP API.
+ */
+class Discord
+{
+    const CHANNEL_TEXT = 0;
+
+    /**
+     * The bot's own Discord user.
+     */
+    public function bot()
+    {
+        return $this->asBot('GET', '/users/@me');
+    }
+
+    /**
+     * Text channels in every server the bot was added to, grouped by server name.
+     *
+     * @return array [server name => [channel ID => channel name]]
+     */
+    public function textChannels()
+    {
+        $servers = [];
+        foreach ($this->asBot('GET', '/users/@me/guilds') as $guild) {
+            $channels = [];
+            foreach ($this->asBot('GET', '/guilds/'.$guild['id'].'/channels') as $channel) {
+                if ($channel['type'] === self::CHANNEL_TEXT) {
+                    $channels[$channel['id']] = $channel['name'];
+                }
+            }
+            asort($channels);
+            // Two servers can share a name.
+            $label = isset($servers[$guild['name']]) ? $guild['name'].' ('.$guild['id'].')' : $guild['name'];
+            $servers[$label] = $channels;
+        }
+
+        return $servers;
+    }
+
+    public function channel($channel_id)
+    {
+        return $this->asBot('GET', '/channels/'.$channel_id);
+    }
+
+    /**
+     * Names of the permissions the bot still needs in a channel.
+     */
+    public function missingPermissions(array $channel)
+    {
+        $guild = '/guilds/'.$channel['guild_id'];
+
+        return Permissions::missing(
+            $channel,
+            $this->asBot('GET', $guild.'/roles'),
+            $this->asBot('GET', $guild.'/members/'.$this->bot()['id'])
+        );
+    }
+
+    /**
+     * Create the slash commands, or update them if they already exist.
+     */
+    public function registerCommands()
+    {
+        $commands = [
+            'login'  => __('Link your FreeScout account'),
+            'logout' => __('Unlink your FreeScout account'),
+        ];
+        foreach ($commands as $name => $description) {
+            $this->asBot('POST', '/applications/'.Settings::applicationId().'/commands', ['json' => [
+                'name'        => $name,
+                'type'        => 1,
+                'description' => $description,
+                // Only usable in servers, and hidden from people who can't manage threads.
+                'contexts'    => [0],
+                'default_member_permissions' => (string) Permissions::MANAGE_THREADS,
+            ]]);
+        }
+    }
+
+    /**
+     * Swap the code from Discord's approval page for the account of the person who approved it.
+     */
+    public function userFromCode($code, $redirect_uri)
+    {
+        $token = $this->request('POST', '/oauth2/token', [
+            'auth'        => [Settings::applicationId(), Settings::clientSecret()],
+            'form_params' => [
+                'grant_type'   => 'authorization_code',
+                'code'         => $code,
+                'redirect_uri' => $redirect_uri,
+            ],
+        ]);
+
+        return $this->request('GET', '/users/@me', [
+            'headers' => ['Authorization' => 'Bearer '.$token['access_token']],
+        ]);
+    }
+
+    protected function asBot($method, $path, array $options = [])
+    {
+        $options['headers']['Authorization'] = 'Bot '.Settings::botToken();
+
+        return $this->request($method, $path, $options);
+    }
+
+    protected function request($method, $path, array $options = [])
+    {
+        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.1.0)';
+        $options['http_errors'] = false;
+        $url = rtrim(config('discordtickets.api_url'), '/').$path;
+
+        try {
+            $response = (new Client())->request($method, $url, \Helper::setGuzzleDefaultOptions($options));
+        } catch (GuzzleException $e) {
+            throw new DiscordException(__('Could not reach Discord: :error', ['error' => $e->getMessage()]), 0, $e);
+        }
+
+        $status = $response->getStatusCode();
+        $data = json_decode((string) $response->getBody(), true);
+
+        if ($status < 200 || $status >= 300) {
+            $reason = $data['message'] ?? $data['error_description'] ?? $data['error'] ?? $response->getReasonPhrase();
+            throw new DiscordException(__('Discord returned an error: :error', ['error' => $reason.' ('.$status.')']), $status);
+        }
+
+        return $data;
+    }
+}

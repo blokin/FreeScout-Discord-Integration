@@ -1,0 +1,159 @@
+<?php
+
+namespace Modules\DiscordTickets\Tests;
+
+use App\Mailbox;
+use App\Option;
+use App\User;
+use Modules\DiscordTickets\Entities\Channel;
+use Modules\DiscordTickets\Services\Permissions;
+use Modules\DiscordTickets\Services\Settings;
+
+class SettingsTest extends ModuleTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->discord->answers = [
+            '/users/@me'        => ['id' => self::BOT, 'username' => 'helper'],
+            '/users/@me/guilds' => [['id' => self::SERVER, 'name' => 'My Server']],
+            '/guilds/'.self::SERVER.'/channels' => [
+                ['id' => self::CHANNEL, 'name' => 'support', 'type' => 0],
+                ['id' => '100000000000000077', 'name' => 'a-forum', 'type' => 15],
+            ],
+            '/channels/'.self::CHANNEL => [
+                'id' => self::CHANNEL, 'guild_id' => self::SERVER, 'name' => 'support', 'type' => 0, 'permission_overwrites' => [],
+            ],
+            '/guilds/'.self::SERVER.'/roles' => [
+                ['id' => self::SERVER, 'permissions' => (string) Permissions::required()],
+            ],
+            '/guilds/'.self::SERVER.'/members/'.self::BOT => ['roles' => [], 'user' => ['id' => self::BOT]],
+            '/applications/'.self::APPLICATION.'/commands' => [],
+        ];
+    }
+
+    public function testOnlyAdminsCanOpenSettings()
+    {
+        $mailbox = factory(Mailbox::class)->create();
+        $this->loginAs();
+
+        $this->get(route('discordtickets.mailbox', ['id' => $mailbox->id]))->assertStatus(403);
+        $this->post(route('discordtickets.check'))->assertStatus(403);
+    }
+
+    public function testSecretsAreEncryptedHiddenAndKept()
+    {
+        $this->loginAs(User::ROLE_ADMIN);
+        $url = route('settings', ['section' => Settings::SECTION]);
+
+        $page = $this->get($url);
+        $this->assertPageShows(self::APPLICATION, $page);
+        $this->assertPageHides('bot-token', $page);
+        $this->assertPageHides('client-secret', $page);
+
+        // The page sends the asterisks back when a secret was not changed.
+        $this->post($url, ['settings' => [
+            'discordtickets.application_id' => '100000000000000055',
+            'discordtickets.public_key'     => str_repeat('ab', 32),
+            'discordtickets.bot_token'      => '*********',
+            'discordtickets.client_secret'  => 'new-secret',
+        ]])->assertStatus(302);
+
+        Option::$cache = [];
+        $this->assertSame('100000000000000055', Settings::applicationId());
+        $this->assertSame('bot-token', Settings::botToken());
+        $this->assertSame('new-secret', Settings::clientSecret());
+        $this->assertNotSame('new-secret', Option::get('discordtickets.client_secret'));
+    }
+
+    public function testCheckRegistersCommands()
+    {
+        $this->loginAs(User::ROLE_ADMIN);
+        $this->post(route('discordtickets.check'))->assertSessionHas('flash_success');
+
+        $names = [];
+        foreach ($this->discord->calls as $call) {
+            if ($call[0] === 'POST') {
+                $names[] = $call[2]['json']['name'];
+            }
+        }
+        $this->assertSame(['login', 'logout'], $names);
+    }
+
+    public function testMapsAMailboxToAChannel()
+    {
+        $mailbox = factory(Mailbox::class)->create();
+        $this->loginAs(User::ROLE_ADMIN);
+        $url = route('discordtickets.mailbox', ['id' => $mailbox->id]);
+
+        $page = $this->get($url);
+        $this->assertPageShows('#support', $page);
+        $this->assertPageHides('a-forum', $page);
+
+        $this->post($url, ['channel_id' => self::CHANNEL, 'enabled' => 1])->assertSessionMissing('flash_error')->assertSessionMissing('flash_warning');
+
+        $this->assertSame(self::CHANNEL, Channel::forMailbox($mailbox->id)->channel_id);
+        $this->assertSame(self::SERVER, Channel::forMailbox($mailbox->id)->guild_id);
+
+        $this->post($url, ['channel_id' => '']);
+        $this->assertNull(Channel::forMailbox($mailbox->id));
+    }
+
+    public function testTwoMailboxesCannotShareAChannel()
+    {
+        $first = factory(Mailbox::class)->create();
+        $second = factory(Mailbox::class)->create();
+        $this->loginAs(User::ROLE_ADMIN);
+
+        $this->post(route('discordtickets.mailbox', ['id' => $first->id]), ['channel_id' => self::CHANNEL]);
+        $this->post(route('discordtickets.mailbox', ['id' => $second->id]), ['channel_id' => self::CHANNEL])->assertSessionHas('flash_error');
+
+        $this->assertNull(Channel::forMailbox($second->id));
+    }
+
+    public function testRejectsForums()
+    {
+        $mailbox = factory(Mailbox::class)->create();
+        $this->loginAs(User::ROLE_ADMIN);
+        $this->discord->answers['/channels/'.self::CHANNEL]['type'] = 15;
+
+        $this->post(route('discordtickets.mailbox', ['id' => $mailbox->id]), ['channel_id' => self::CHANNEL])->assertSessionHas('flash_error');
+
+        $this->assertNull(Channel::forMailbox($mailbox->id));
+    }
+
+    public function testWarnsAboutMissingPermissions()
+    {
+        $mailbox = factory(Mailbox::class)->create();
+        $this->loginAs(User::ROLE_ADMIN);
+        $this->discord->answers['/channels/'.self::CHANNEL]['permission_overwrites'] = [
+            ['id' => self::SERVER, 'allow' => '0', 'deny' => (string) Permissions::MANAGE_THREADS],
+        ];
+
+        $this->post(route('discordtickets.mailbox', ['id' => $mailbox->id]), ['channel_id' => self::CHANNEL]);
+
+        $this->assertStringContainsString('Manage Threads', session('flash_warning'));
+        $this->assertStringNotContainsString('View Channel', session('flash_warning'));
+    }
+
+    public function testPermissionOrder()
+    {
+        $role = '100000000000000050';
+        $channel = ['guild_id' => self::SERVER, 'permission_overwrites' => [
+            ['id' => self::BOT, 'allow' => (string) Permissions::MANAGE_THREADS, 'deny' => '0'],
+            ['id' => $role, 'allow' => '0', 'deny' => (string) Permissions::MANAGE_THREADS],
+            ['id' => '100000000000000060', 'allow' => '0', 'deny' => (string) Permissions::required()],
+        ]];
+        $member = ['roles' => [$role], 'user' => ['id' => self::BOT]];
+        $roles = [['id' => self::SERVER, 'permissions' => (string) Permissions::required()], ['id' => $role, 'permissions' => '0']];
+
+        // The bot's own overwrite wins over its role's, and other roles' overwrites are ignored.
+        $this->assertSame([], Permissions::missing($channel, $roles, $member));
+
+        $channel['permission_overwrites'][0]['allow'] = '0';
+        $this->assertSame(['Manage Threads'], Permissions::missing($channel, $roles, $member));
+
+        $roles[1]['permissions'] = (string) Permissions::ADMINISTRATOR;
+        $this->assertSame([], Permissions::missing($channel, $roles, $member));
+    }
+}
