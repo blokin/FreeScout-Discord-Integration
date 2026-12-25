@@ -91,7 +91,7 @@ class SendToDiscordTest extends ModuleTestCase
         $this->assertCount(1, $created);
         $this->assertSame(12, $created[0][2]['json']['type']);
         $this->assertFalse($created[0][2]['json']['invitable']);
-        $this->assertSame('#'.$this->conversation->number.' My printer is on fire', $created[0][2]['json']['name']);
+        $this->assertSame('[Active] #'.$this->conversation->number.' My printer is on fire', $created[0][2]['json']['name']);
 
         $this->assertSame(['Help!', 'Hello?'], $this->descriptions());
         $this->assertSame('Casey Buyer', $this->discord->posted(self::TICKET)[0]['embeds'][0]['author']['name']);

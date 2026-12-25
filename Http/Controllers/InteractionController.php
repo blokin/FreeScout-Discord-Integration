@@ -11,6 +11,7 @@ use Modules\DiscordIntegration\Services\LastRequest;
 use Modules\DiscordIntegration\Services\Reply;
 use Modules\DiscordIntegration\Services\Settings;
 use Modules\DiscordIntegration\Services\Signature;
+use Modules\DiscordIntegration\Services\StaffInteractions;
 
 /**
  * Answers slash commands, buttons and forms. Discord must get a reply within 3 seconds.
@@ -24,10 +25,12 @@ class InteractionController extends Controller
     const FORM = 5;
 
     protected $customers;
+    protected $staff;
 
-    public function __construct(CustomerInteractions $customers)
+    public function __construct(CustomerInteractions $customers, StaffInteractions $staff)
     {
         $this->customers = $customers;
+        $this->staff = $staff;
     }
 
     public function handle(Request $request)
@@ -52,12 +55,21 @@ class InteractionController extends Controller
 
         if ($type === self::COMMAND) {
             $discord_id = $interaction['member']['user']['id'] ?? $interaction['user']['id'] ?? '';
-            switch ($interaction['data']['name'] ?? '') {
+            $name = $interaction['data']['name'] ?? '';
+            if (in_array($name, StaffInteractions::COMMANDS, true)) {
+                return $this->staff->handle($name, $interaction['data']['options'][0]['value'] ?? '', $interaction);
+            }
+            switch ($name) {
                 case 'login':
                     return $this->login($discord_id);
                 case 'logout':
                     return $this->logout($discord_id);
             }
+        }
+
+        $button = explode(':', $interaction['data']['custom_id'] ?? '');
+        if ($type === self::BUTTON && $button[0] === Buttons::STATUS) {
+            return $this->staff->handle('status', $button[1], $interaction);
         }
 
         if ($type === self::BUTTON || $type === self::FORM) {

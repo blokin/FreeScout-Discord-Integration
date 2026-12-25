@@ -2,6 +2,7 @@
 
 namespace Modules\DiscordIntegration\Services;
 
+use App\Conversation;
 use App\Thread;
 
 /**
@@ -13,6 +14,10 @@ class Formatter
     const PART_LENGTH = 4000;
     const MAX_PARTS = 5;
     const NAME_LENGTH = 100;
+    // Discord's limits for servers without boosts.
+    const MAX_FILE_SIZE = 10 * 1024 * 1024;
+    const MAX_FILES = 10;
+    const MIN_PICTURE_SIZE = 20 * 1024;
 
     const COLOR_CUSTOMER = 0x5865F2;
     const COLOR_STAFF = 0x3BA55D;
@@ -21,16 +26,39 @@ class Formatter
     {
         $subject = trim(preg_replace('/\s+/u', ' ', (string) $conversation->getSubject()));
 
-        return self::shorten('#'.$conversation->number.' '.$subject, self::NAME_LENGTH);
+        $status = self::isClosed($conversation) ? Conversation::STATUS_CLOSED : (int) $conversation->status;
+
+        return self::shorten('['.self::statuses()[$status].'] #'.$conversation->number.' '.$subject, self::NAME_LENGTH);
     }
 
     /**
-     * One message, split into as many Discord messages as it needs.
+     * The statuses that people see in Discord.
+     */
+    public static function statuses()
+    {
+        return [
+            Conversation::STATUS_ACTIVE  => __('Active'),
+            Conversation::STATUS_PENDING => __('Pending'),
+            Conversation::STATUS_CLOSED  => __('Closed'),
+        ];
+    }
+
+    /**
+     * Customers can see the status, so spam and deleted tickets are shown as closed.
+     */
+    public static function isClosed($conversation)
+    {
+        return $conversation->isClosed() || $conversation->isSpam() || !$conversation->isPublished();
+    }
+
+    /**
+     * One message, split into as many Discord messages as it needs. A part has embeds or files.
      */
     public static function parts(Thread $thread, $conversation)
     {
         $from_customer = (int) $thread->type === Thread::TYPE_CUSTOMER;
-        $texts = self::split(self::text($thread));
+        list($batches, $too_large) = self::files($thread);
+        $texts = self::split(self::text($thread, (bool) $batches, $too_large));
 
         $parts = [];
         foreach ($texts as $i => $text) {
@@ -42,6 +70,9 @@ class Formatter
                 $embed['author'] = ['name' => self::shorten(self::author($thread, $conversation, $from_customer), 256)];
             }
             $parts[] = ['embeds' => [$embed]];
+        }
+        foreach ($batches as $files) {
+            $parts[] = ['files' => $files];
         }
 
         return $parts;
@@ -62,7 +93,42 @@ class Formatter
         return trim((string) $name) ?: ($from_customer ? __('Customer') : __('Support'));
     }
 
-    protected static function text($thread)
+    /**
+     * The message's attachments, in groups that fit in one Discord message, and the names of files that never fit.
+     */
+    protected static function files($thread)
+    {
+        $batches = $too_large = [];
+        $size = 0;
+        foreach ($thread->all_attachments as $file) {
+            // Small pictures inside the text are mostly logos in signatures. Larger ones are often screenshots.
+            if ($file->embedded && $file->size < self::MIN_PICTURE_SIZE) {
+                continue;
+            }
+            if ($file->size > self::MAX_FILE_SIZE) {
+                $too_large[] = $file->file_name;
+                continue;
+            }
+            if (!$batches || $size + $file->size > self::MAX_FILE_SIZE || count(end($batches)) >= self::MAX_FILES) {
+                $batches[] = [];
+                $size = 0;
+            }
+            $batches[count($batches) - 1][] = $file;
+            $size += $file->size;
+        }
+
+        return [$batches, $too_large];
+    }
+
+    /**
+     * A message about files that did not make it to Discord.
+     */
+    public static function missingFiles(array $names)
+    {
+        return __('Some files could not be added here: :files', ['files' => implode(', ', $names)]);
+    }
+
+    protected static function text($thread, $has_files, array $too_large)
     {
         // The converter turns bold text and headings into capitals, so those tags are removed first.
         $html = preg_replace('#</?(b|strong)\b[^>]*>#i', '', (string) $thread->body);
@@ -72,12 +138,11 @@ class Formatter
         // Without this, a customer could hide a different address behind a link's text.
         $text = str_replace('[', '\[', $text);
 
-        $files = $thread->attachments->pluck('file_name')->all();
-        if ($files) {
-            $text .= "\n\n".__('Attachments, available in FreeScout: :files', ['files' => implode(', ', $files)]);
+        if ($too_large) {
+            $text .= "\n\n".self::missingFiles($too_large);
         }
 
-        return trim($text) === '' ? __('(no text)') : trim($text);
+        return trim($text) ?: ($has_files ? __('(attachment)') : __('(no text)'));
     }
 
     /**

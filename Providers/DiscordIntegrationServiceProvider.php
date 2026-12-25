@@ -9,6 +9,7 @@ use Modules\DiscordIntegration\Entities\CustomerAccount;
 use Modules\DiscordIntegration\Entities\Message;
 use Modules\DiscordIntegration\Entities\Participant;
 use Modules\DiscordIntegration\Entities\Ticket;
+use Modules\DiscordIntegration\Jobs\UpdateThread;
 use Modules\DiscordIntegration\Services\Outbox;
 use Modules\DiscordIntegration\Services\Settings;
 
@@ -87,6 +88,12 @@ class DiscordIntegrationServiceProvider extends ServiceProvider
             \Eventy::addAction($action, function ($conversation, $thread) {
                 Outbox::add($conversation, $thread);
             }, 20, 2);
+        }
+
+        foreach (['conversation.status_changed', 'conversation.state_changed', 'conversation.subject_changed'] as $action) {
+            \Eventy::addAction($action, function ($conversation) {
+                UpdateThread::refresh($conversation);
+            });
         }
 
         \Eventy::addAction('conversation.deleting', function ($conversation) {

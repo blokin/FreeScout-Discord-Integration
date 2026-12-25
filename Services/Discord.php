@@ -4,6 +4,7 @@ namespace Modules\DiscordIntegration\Services;
 
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Exception\RequestException;
 use Modules\DiscordIntegration\Exceptions\DiscordException;
 
 /**
@@ -16,6 +17,7 @@ class Discord
     // Verified bots have the first flag, all others the second.
     const FLAG_MESSAGE_CONTENT = 1 << 18;
     const FLAG_MESSAGE_CONTENT_LIMITED = 1 << 19;
+    const PAGE = 100;
     const WEEK_IN_MINUTES = 10080;
 
     /**
@@ -101,17 +103,39 @@ class Discord
         $this->asBot('PUT', '/channels/'.$thread_id.'/thread-members/'.$discord_id);
     }
 
+    public function removeFromThread($thread_id, $discord_id)
+    {
+        $this->asBot('DELETE', '/channels/'.$thread_id.'/thread-members/'.$discord_id);
+    }
+
+    public function updateThread($thread_id, array $changes)
+    {
+        $this->asBot('PATCH', '/channels/'.$thread_id, ['json' => $changes]);
+    }
+
     /**
      * Post a message. Posting the same $key again within a few minutes does not create a duplicate.
+     *
+     * @param array $files FreeScout attachments
      */
-    public function post($channel_id, array $message, $key)
+    public function post($channel_id, array $message, $key, array $files = [])
     {
-        return $this->asBot('POST', '/channels/'.$channel_id.'/messages', ['json' => $message + [
+        $message += [
             'nonce'            => $key,
             'enforce_nonce'    => true,
             // Text in a ticket must never ping anyone. A message can name the people or roles it may ping.
             'allowed_mentions' => ['parse' => []],
-        ]]);
+        ];
+        if (!$files) {
+            return $this->asBot('POST', '/channels/'.$channel_id.'/messages', ['json' => $message]);
+        }
+
+        $body = [['name' => 'payload_json', 'contents' => json_encode($message), 'headers' => ['Content-Type' => 'application/json']]];
+        foreach (array_values($files) as $i => $file) {
+            $body[] = ['name' => 'files['.$i.']', 'contents' => $file->getFileContents(), 'filename' => $file->file_name];
+        }
+
+        return $this->asBot('POST', '/channels/'.$channel_id.'/messages', ['multipart' => $body]);
     }
 
     /**
@@ -123,11 +147,11 @@ class Discord
     }
 
     /**
-     * Up to 100 messages that follow a message, oldest first.
+     * Up to PAGE messages that follow a message, oldest first.
      */
     public function messagesAfter($channel_id, $message_id)
     {
-        $messages = $this->asBot('GET', '/channels/'.$channel_id.'/messages', ['query' => ['after' => $message_id, 'limit' => 100]]);
+        $messages = $this->asBot('GET', '/channels/'.$channel_id.'/messages', ['query' => ['after' => $message_id, 'limit' => self::PAGE]]);
         usort($messages, function ($a, $b) {
             return (int) $a['id'] <=> (int) $b['id'];
         });
@@ -159,24 +183,49 @@ class Discord
     }
 
     /**
-     * Create the slash commands, or update them if they already exist.
+     * Create or update the slash commands in every server the bot was added to. Commands that belong to a
+     * server show up at once, while Discord apps can be slow to notice commands that work everywhere.
      */
     public function registerCommands()
     {
         $commands = [
-            'login'  => __('Link your FreeScout account'),
-            'logout' => __('Unlink your FreeScout account'),
+            'login'           => [__('Link your FreeScout account')],
+            'logout'          => [__('Unlink your FreeScout account')],
+            'status'          => [__('Change the status of this ticket'), [
+                'type' => 4, 'name' => 'status', 'description' => __('The new status'), 'required' => true,
+                'choices' => array_map(function ($status, $name) {
+                    return ['name' => $name, 'value' => $status];
+                }, array_keys(Formatter::statuses()), Formatter::statuses()),
+            ]],
+            'assign'          => [__('Assign this ticket to yourself or someone else'), [
+                'type' => 6, 'name' => 'person', 'description' => __('Leave empty to take the ticket yourself'), 'required' => false,
+            ]],
+            'unassign'        => [__('Remove the assignee of this ticket')],
+            'add-customer'    => [__('Let a customer read and answer this ticket'), [
+                'type' => 6, 'name' => 'person', 'description' => __('They can read the whole thread'), 'required' => true,
+            ]],
+            'remove-customer' => [__('Remove a customer from this ticket'), [
+                'type' => 6, 'name' => 'person', 'description' => __('Who to remove'), 'required' => true,
+            ]],
         ];
-        foreach ($commands as $name => $description) {
-            $this->asBot('POST', '/applications/'.Settings::applicationId().'/commands', ['json' => [
+        $list = [];
+        foreach ($commands as $name => $command) {
+            $list[] = [
                 'name'        => $name,
                 'type'        => 1,
-                'description' => $description,
-                // Only usable in servers, and hidden from people who can't manage threads.
-                'contexts'    => [0],
+                'description' => $command[0],
+                'options'     => array_slice($command, 1),
+                // Hidden from people who can't manage threads.
                 'default_member_permissions' => (string) Permissions::MANAGE_THREADS,
-            ]]);
+            ];
         }
+
+        $application = '/applications/'.Settings::applicationId();
+        foreach ($this->asBot('GET', '/users/@me/guilds') as $guild) {
+            $this->asBot('PUT', $application.'/guilds/'.$guild['id'].'/commands', ['json' => $list]);
+        }
+        // Versions before 0.5.0 made commands for all servers, which would now show up twice.
+        $this->asBot('PUT', $application.'/commands', ['json' => []]);
     }
 
     /**
@@ -198,6 +247,19 @@ class Discord
         ]);
     }
 
+    /**
+     * Download a file that someone attached to a message.
+     */
+    public function download($url, $path)
+    {
+        try {
+            (new Client())->request('GET', $url, \Helper::setGuzzleDefaultOptions(['sink' => $path]));
+        } catch (GuzzleException $e) {
+            $status = $e instanceof RequestException && $e->getResponse() ? $e->getResponse()->getStatusCode() : 0;
+            throw new DiscordException(__('Could not download a file from Discord (:status)', ['status' => $status]), $status, $e);
+        }
+    }
+
     protected function asBot($method, $path, array $options = [])
     {
         $options['headers']['Authorization'] = 'Bot '.Settings::botToken();
@@ -207,7 +269,7 @@ class Discord
 
     protected function request($method, $path, array $options = [])
     {
-        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.4.0)';
+        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.5.0)';
         $options['http_errors'] = false;
         $url = rtrim(config('discordintegration.api_url'), '/').$path;
 

@@ -17,6 +17,7 @@ class Buttons
     const OPEN_TICKET = 'ticket.open';
     const RESEND_EMAIL = 'ticket.resend';
     const EMAIL_REPLIES = 'ticket.email';
+    const STATUS = 'ticket.status';
 
     public static function openTicket($mailbox_id)
     {
@@ -33,8 +34,23 @@ class Buttons
         return self::row(['style' => self::GRAY, 'label' => __('Turn email replies on or off'), 'custom_id' => self::EMAIL_REPLIES]);
     }
 
-    public static function row(array $button)
+    /**
+     * Everyone in the thread sees these, but only staff can use them.
+     */
+    public static function statuses()
     {
-        return [['type' => self::ROW, 'components' => [['type' => self::BUTTON] + $button]]];
+        $buttons = [];
+        foreach (Formatter::statuses() as $status => $name) {
+            $buttons[] = ['style' => self::GRAY, 'label' => $name, 'custom_id' => self::STATUS.':'.$status];
+        }
+
+        return self::row(...$buttons);
+    }
+
+    public static function row(array ...$buttons)
+    {
+        return [['type' => self::ROW, 'components' => array_map(function ($button) {
+            return ['type' => self::BUTTON] + $button;
+        }, $buttons)]];
     }
 }

@@ -11,7 +11,9 @@ class Ticket extends Model
 {
     protected $table = 'discordintegration_tickets';
 
-    protected $fillable = ['conversation_id', 'channel_id', 'discord_thread_id', 'last_message_id'];
+    protected $fillable = ['conversation_id', 'channel_id', 'discord_thread_id', 'last_message_id', 'thread_name', 'archived'];
+
+    protected $casts = ['archived' => 'boolean'];
 
     /**
      * When a channel is switched off, messages written there until it is switched on again are ignored.

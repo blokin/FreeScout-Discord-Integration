@@ -33,6 +33,7 @@ class SettingsTest extends ModuleTestCase
             ],
             '/guilds/'.self::SERVER.'/members/'.self::BOT => ['roles' => [], 'user' => ['id' => self::BOT]],
             '/applications/'.self::APPLICATION.'/commands' => [],
+            '/applications/'.self::APPLICATION.'/guilds/'.self::SERVER.'/commands' => [],
             '/applications/@me' => ['flags' => 1 << 19],
         ];
     }
@@ -78,11 +79,11 @@ class SettingsTest extends ModuleTestCase
 
         $names = [];
         foreach ($this->discord->calls as $call) {
-            if ($call[0] === 'POST') {
-                $names[] = $call[2]['json']['name'];
+            if ($call[0] === 'PUT' && $call[1] === '/applications/'.self::APPLICATION.'/guilds/'.self::SERVER.'/commands') {
+                $names = array_column($call[2]['json'], 'name');
             }
         }
-        $this->assertSame(['login', 'logout'], $names);
+        $this->assertSame(['login', 'logout', 'status', 'assign', 'unassign', 'add-customer', 'remove-customer'], $names);
     }
 
     public function testMapsAMailboxToAChannel()

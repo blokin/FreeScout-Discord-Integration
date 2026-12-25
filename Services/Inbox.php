@@ -6,11 +6,13 @@ use App\Conversation;
 use App\Events\ConversationStatusChanged;
 use App\Mailbox;
 use App\Thread;
+use Illuminate\Http\UploadedFile;
 use Modules\DiscordIntegration\Entities\Account;
 use Modules\DiscordIntegration\Entities\Channel;
 use Modules\DiscordIntegration\Entities\Participant;
 use Modules\DiscordIntegration\Entities\Ticket;
 use Modules\DiscordIntegration\Exceptions\DiscordException;
+use Modules\DiscordIntegration\Jobs\UpdateThread;
 
 /**
  * Adds messages written in Discord threads to their FreeScout tickets.
@@ -93,24 +95,53 @@ class Inbox
             return;
         }
 
-        $from_customer = false;
         // Discord IDs grow over time, so newer messages have higher ones.
-        while ((int) $newest_id > (int) $ticket->last_message_id) {
-            $messages = $this->discord->messagesAfter($ticket->discord_thread_id, $ticket->last_message_id);
-            if (!$messages) {
+        if ((int) $newest_id > (int) $ticket->last_message_id) {
+            $this->catchUp($ticket);
+            if ((int) $newest_id > (int) $ticket->last_message_id) {
                 // The newest message was deleted.
                 $ticket->update(['last_message_id' => $newest_id]);
             }
+        }
+    }
+
+    /**
+     * Read everything new in a ticket's thread.
+     */
+    public function catchUp($ticket)
+    {
+        if ($ticket->last_message_id === null) {
+            return;
+        }
+
+        $from_customer = $from_people = false;
+        do {
+            $messages = $this->discord->messagesAfter($ticket->discord_thread_id, $ticket->last_message_id);
             foreach ($messages as $message) {
                 $from_customer = $this->receive($ticket, $message) || $from_customer;
+                $from_people = $from_people || self::isWritten($message);
                 $ticket->last_message_id = $message['id'];
                 $ticket->syncOriginal();
             }
-        }
+        } while (count($messages) === Discord::PAGE);
 
         if ($from_customer) {
             $this->pingStaff($ticket);
         }
+        if ($from_people) {
+            // The ticket's status may have changed, and writing in an archived thread reopens it.
+            UpdateThread::dispatch($ticket->conversation_id)->onQueue('default');
+        }
+    }
+
+    /**
+     * Whether a person wrote the message, not a bot or Discord itself.
+     */
+    protected static function isWritten(array $message)
+    {
+        return in_array($message['type'], self::WRITTEN_TYPES, true)
+            && empty($message['author']['bot'])
+            && empty($message['webhook_id']);
     }
 
     /**
@@ -118,10 +149,7 @@ class Inbox
      */
     protected function receive($ticket, array $message)
     {
-        $written = in_array($message['type'], self::WRITTEN_TYPES, true)
-            && empty($message['author']['bot'])
-            && empty($message['webhook_id']);
-        if (!$written) {
+        if (!self::isWritten($message)) {
             $this->markHandled($ticket, $message);
 
             return false;
@@ -133,22 +161,29 @@ class Inbox
         $user = $participant ? null : Account::findActiveUser($message['author']['id']);
         $text = trim((string) $message['content']);
 
-        if ($text === '' && !$this->discord->canReadMessages()) {
+        if ($text === '' && empty($message['attachments']) && !$this->discord->canReadMessages()) {
             // Leave the message for later, so that nothing is lost.
             throw new DiscordException(__('Turn on Message Content Intent on the Bot page of the Discord Developer Portal. Without it, the bot cannot read messages.'), 403);
         }
 
-        $problem = $this->problem($conversation, $participant, $user, $text);
-        $added = $this->markHandled($ticket, $message, function () use ($problem, $conversation, $participant, $user, $message) {
+        $problem = $this->problem($conversation, $participant, $user, $text === '' && empty($message['attachments']));
+        list($files, $missing) = $problem ? [[], []] : $this->download($message['attachments'] ?? []);
+        if (!$problem && $text === '' && !$files) {
+            $problem = Formatter::missingFiles($missing);
+        }
+        $html = $text === '' ? e(__('(attachment)')) : Formatter::toHtml($message);
+        $added = $this->markHandled($ticket, $message, function () use ($problem, $conversation, $participant, $user, $html, $files) {
             if ($problem) {
                 return;
             }
             if ($participant) {
-                $this->addCustomerReply($conversation, $participant, Formatter::toHtml($message));
+                $this->addCustomerReply($conversation, $participant, $html, $files);
             } else {
-                $this->addStaffReply($conversation, $user, Formatter::toHtml($message));
+                $this->addStaffReply($conversation, $user, $html, $files);
             }
         });
+
+        self::remove($files);
 
         if (!$added) {
             return false;
@@ -157,8 +192,8 @@ class Inbox
             $this->tryTo(function () use ($ticket, $message) {
                 $this->discord->react($ticket->discord_thread_id, $message['id'], self::SENT_EMOJI);
             });
-            if (!empty($message['attachments'])) {
-                $this->explain($ticket, $message, __('Your text was sent, but the attachment was not. Attachments do not work here yet.'));
+            if ($missing) {
+                $this->explain($ticket, $message, Formatter::missingFiles($missing));
             }
 
             return (bool) $participant;
@@ -175,7 +210,7 @@ class Inbox
     /**
      * Why a message can't be sent, or an empty string.
      */
-    protected function problem($conversation, $participant, $user, $text)
+    protected function problem($conversation, $participant, $user, $is_empty)
     {
         if (!$participant && !$user) {
             return __('Your messages here are not sent to FreeScout, because your Discord account is not linked to it. Staff can link their account here: :url', ['url' => route('discordintegration.account')]);
@@ -187,11 +222,52 @@ class Inbox
         if ($user && !$conversation->mailbox->userHasAccess($user->id, $user)) {
             return __('Your messages here are not sent, because your FreeScout account does not have access to this mailbox.');
         }
-        if ($text === '') {
-            return __('This was not sent, because only text works here for now.');
+        if ($is_empty) {
+            return __('This was not sent, because only text and files work here.');
         }
 
         return '';
+    }
+
+    /**
+     * Download a message's files. Files that are too large for an email are left out.
+     *
+     * @return array [files, names of the files that are missing]
+     */
+    protected function download(array $attachments)
+    {
+        $files = $missing = [];
+        $space = (int) config('app.max_message_size') * 1024 * 1024;
+        foreach ($attachments as $attachment) {
+            if ($attachment['size'] > $space) {
+                $missing[] = $attachment['filename'];
+                continue;
+            }
+            $path = tempnam(sys_get_temp_dir(), 'discord');
+            try {
+                $this->discord->download($attachment['url'], $path);
+            } catch (DiscordException $e) {
+                @unlink($path);
+                if ($e->isTemporary()) {
+                    // The next run tries the whole message again.
+                    self::remove($files);
+                    throw $e;
+                }
+                $missing[] = $attachment['filename'];
+                continue;
+            }
+            $files[] = new UploadedFile($path, $attachment['filename'], null, null, true);
+            $space -= $attachment['size'];
+        }
+
+        return [$files, $missing];
+    }
+
+    protected static function remove(array $files)
+    {
+        foreach ($files as $file) {
+            @unlink($file->getPathname());
+        }
     }
 
     /**
@@ -219,7 +295,7 @@ class Inbox
     /**
      * Reply as a staff member. This follows the mailbox's defaults, as if they had clicked Send Reply in FreeScout.
      */
-    protected function addStaffReply($conversation, $user, $html)
+    protected function addStaffReply($conversation, $user, $html, array $files)
     {
         $mailbox = $conversation->mailbox;
 
@@ -236,7 +312,7 @@ class Inbox
             $conversation->closed_at = date('Y-m-d H:i:s');
         }
 
-        $thread = Outbox::addFromDiscord(function () use ($conversation, $user, $html, $new_status) {
+        $thread = Outbox::addFromDiscord(function () use ($conversation, $user, $html, $files, $new_status) {
             return Thread::createExtended([
                 'type'               => Thread::TYPE_MESSAGE,
                 'created_by_user_id' => $user->id,
@@ -244,6 +320,7 @@ class Inbox
                 'status'             => $new_status,
                 'cc'                 => $conversation->getCcArray(),
                 'bcc'                => $conversation->getBccArray(),
+                'attachments'        => $files,
                 'has_attachments'    => $conversation->has_attachments,
             ], $conversation, $conversation->customer);
         });
@@ -252,7 +329,7 @@ class Inbox
         if ($conversation->customer_email) {
             $thread->setTo($conversation->customer_email);
         }
-        $thread->has_attachments = false;
+        $thread->has_attachments = (bool) $files;
         $thread->status = $new_status;
         $thread->save();
 
@@ -262,25 +339,29 @@ class Inbox
         }
     }
 
-    protected function addCustomerReply($conversation, $participant, $html)
+    protected function addCustomerReply($conversation, $participant, $html, array $files)
     {
         $email = $conversation->customer_email;
-        $thread = Outbox::addFromDiscord(function () use ($conversation, $participant, $html) {
+        // Staff can add other customers, who don't take the ticket over.
+        $is_owner = $participant->customer_id == $conversation->customer_id;
+        $thread = Outbox::addFromDiscord(function () use ($conversation, $participant, $html, $files, $is_owner) {
             return Thread::createExtended([
                 'type'            => Thread::TYPE_CUSTOMER,
                 'body'            => $html,
                 // Customers can't take their own ticket out of the spam folder.
                 'status'          => $conversation->isSpam() ? Conversation::STATUS_SPAM : Conversation::STATUS_ACTIVE,
                 'cc'              => $conversation->getCcArray(),
+                'attachments'     => $files,
                 'has_attachments' => $conversation->has_attachments,
-            ], $conversation, $participant->customer);
+            ], $conversation, $participant->customer, $is_owner);
         });
-        $thread->has_attachments = false;
+        $thread->has_attachments = (bool) $files;
         $thread->status = $conversation->status;
         $thread->save();
 
         // FreeScout switches to the customer's main address, but they may use another one here.
         $conversation->customer_email = $email;
+        $conversation->updateFolder();
         $conversation->save();
     }
 

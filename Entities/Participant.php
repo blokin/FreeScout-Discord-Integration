@@ -27,10 +27,12 @@ class Participant extends Model
     }
 
     /**
-     * The participant whose ticket this is, or null if it did not come from Discord.
+     * The participant whose ticket this is, or null if the customer can't see it in Discord.
      */
     public static function owner($conversation)
     {
-        return self::where('conversation_id', $conversation->id)->where('customer_id', $conversation->customer_id)->first();
+        return self::where('conversation_id', $conversation->id)->where('customer_id', $conversation->customer_id)
+            // One customer can have several Discord accounts. Email them if any of those wants it.
+            ->orderBy('email_replies', 'desc')->first();
     }
 }

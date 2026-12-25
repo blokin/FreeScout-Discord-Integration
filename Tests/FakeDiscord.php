@@ -21,11 +21,16 @@ class FakeDiscord extends Discord
         $bodies = [];
         foreach ($this->calls as $call) {
             if ($call[0] === 'POST' && $call[1] === '/channels/'.$channel_id.'/messages') {
-                $bodies[] = $call[2]['json'];
+                $bodies[] = $call[2]['json'] ?? json_decode($call[2]['multipart'][0]['contents'], true);
             }
         }
 
         return $bodies;
+    }
+
+    public function download($url, $path)
+    {
+        file_put_contents($path, $this->request('GET', $url));
     }
 
     protected function request($method, $path, array $options = [])

@@ -8,7 +8,7 @@ Two-way Discord integration for FreeScout: open, reply to and manage support tic
 - [x] New tickets and replies appear in private Discord threads (private notes never do)
 - [x] Staff reply to customers from Discord
 - [x] Customers open and answer tickets from Discord, after confirming their email address
-- [ ] Attachments, ticket status, assigning tickets, and adding customers to threads
+- [x] Attachments, ticket status, assigning tickets, and adding customers to threads
 
 ## Requirements
 
@@ -48,7 +48,7 @@ By default Discord only shows these commands to people with the **Manage Threads
 
 - Each new ticket gets a private thread in its mailbox's channel, named after the ticket's number and subject. An older ticket gets one the next time someone replies to it.
 - Customer messages and staff replies are posted there. A staff reply appears about 15 seconds after it is sent, once FreeScout's **Undo** option has expired.
-- Private notes, drafts and spam are never sent. Attachments are listed by name only.
+- Private notes, drafts and spam are never sent. 
 - Staff replies use the sender name that customers see in emails, set under **From Name** in the mailbox's settings.
 - Staff who linked their account and have access to the mailbox are added to the thread. Anyone with **Manage Threads** can also find it in the channel's thread list.
 - The staff member a ticket is assigned to is pinged for every message in it, except their own.
@@ -73,6 +73,29 @@ How it works for a customer:
 
 A staff member who opens a ticket this way is the customer of that ticket, so what they write there is not sent as a staff reply.
 
+## Manage tickets from Discord
+
+Staff use these commands inside a ticket's thread. Only they see the answers.
+
+| Command | What it does |
+| --- | --- |
+| `/status` | Makes the ticket Active, Pending or Closed. The buttons at the top of a new thread do the same. |
+| `/assign` | Assigns the ticket to you, or to the person you choose |
+| `/unassign` | Removes the assignee |
+| `/add-customer` | Lets someone read the whole thread and answer as a customer. Use it for tickets that came in by email. |
+| `/remove-customer` | Takes that access away again |
+
+Only people who linked their FreeScout account and can access the mailbox can use them.
+
+- The thread's name starts with the ticket's status, wherever it was changed. Discord limits how often a thread can be renamed, so this can take up to 10 minutes. Spam is shown as closed.
+- Closing a ticket archives its thread. When the customer writes again, both open again.
+- Someone added with `/add-customer` who never confirmed an email address writes as the ticket's own customer.
+
+## Attachments
+
+- Files go both ways. From FreeScout, each file can be up to 10 MB. From Discord, one message's files can be up to FreeScout's limit for emails, 20 MB by default. The bot names any file that was too large.
+- Pictures inside an email are only sent to Discord from 20 KB, to leave out logos in signatures.
+
 ## Reply from Discord
 
 Whatever linked staff write in a ticket's thread is sent to the customer as a reply, by email unless the customer opened the ticket from Discord and turned emails off. **Treat the thread like the reply box, not like a private chat.** For internal comments, use a note in FreeScout.
@@ -80,11 +103,11 @@ Whatever linked staff write in a ticket's thread is sent to the customer as a re
 - Replies reach FreeScout within about a minute. The bot then adds a ✅ to the message.
 - A reply uses the mailbox's **Status After Replying** and **Default Assignee** settings.
 - Messages from people who haven't linked an account, or can't access the mailbox, are not sent. The bot tells them why.
-- Editing or deleting a message in Discord does not change what was sent. Attachments can't be sent from Discord yet.
+- Editing or deleting a message in Discord does not change what was sent.
 
 ## Update
 
-Deactivate the module under **Manage > Modules**, replace the files in `Modules/DiscordIntegration`, and activate it again. Your settings are kept. Activating it also updates the database.
+Deactivate the module under **Manage > Modules**, replace the files in `Modules/DiscordIntegration`, and activate it again. Your settings are kept. Activating it also updates the database. Then click **Test connection and add commands** under **Manage > Settings > Discord**, in case there are new commands.
 
 ## Tests
 

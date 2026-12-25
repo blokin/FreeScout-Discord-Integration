@@ -126,7 +126,7 @@ class CustomerTest extends ModuleTestCase
         $this->assertCount(1, $posted);
         $this->assertSame('It burns', $posted[0]['embeds'][0]['description']);
         $this->assertSame('<@&'.self::ROLE.'>', $posted[0]['content']);
-        $this->assertSame('ticket.email', $posted[0]['components'][0]['components'][0]['custom_id']);
+        $this->assertSame('ticket.email', $posted[0]['components'][1]['components'][0]['custom_id']);
         $this->assertSame(self::TICKET, Participant::owner($ticket)->discord_thread_id);
         $this->assertContains('/channels/'.self::TICKET.'/thread-members/'.self::PERSON, array_column($this->discord->calls, 1));
     }

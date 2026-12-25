@@ -83,8 +83,9 @@ class SendToDiscord implements ShouldQueue
             }
 
             $extras = Pings::forThread($conversation, $channel, $message->thread);
-            if ($message->thread->first && Participant::owner($conversation)) {
-                $extras['components'] = Buttons::emailReplies();
+            if (!Message::where('conversation_id', $conversation->id)->where('parts_sent', '>', 0)->exists()) {
+                // This message starts the thread.
+                $extras['components'] = array_merge(Buttons::statuses(), Participant::owner($conversation) ? Buttons::emailReplies() : []);
             }
             foreach (Formatter::parts($message->thread, $conversation) as $i => $part) {
                 if ($i < $message->parts_sent) {
@@ -96,8 +97,14 @@ class SendToDiscord implements ShouldQueue
                 try {
                     $this->post($discord, $conversation, $channel, $part, 'fs-'.$message->id.'-'.$i);
                 } catch (DiscordException $e) {
-                    if ($e->getCode() !== 400) {
+                    if (!in_array($e->getCode(), [400, 413], true)) {
                         throw $e;
+                    }
+                    if (isset($part['files'])) {
+                        $names = array_column($part['files'], 'file_name');
+                        $this->post($discord, $conversation, $channel, ['content' => Formatter::missingFiles($names)], 'fs-'.$message->id.'-'.$i.'-x');
+                        $message->update(['parts_sent' => $i + 1]);
+                        continue;
                     }
                     // Discord refused this message itself. Skip it, so that it doesn't hold up later ones.
                     \Helper::logException($e, '[Discord Integration] Message '.$message->thread_id.' was refused: ');
@@ -108,13 +115,20 @@ class SendToDiscord implements ShouldQueue
             }
             $message->update(['status' => Message::SENT]);
         }
+
+        if (count($messages)) {
+            // A new message reopens an archived thread, and may have changed the ticket's status.
+            UpdateThread::refresh($conversation);
+        }
     }
 
     protected function post(Discord $discord, $conversation, $channel, array $part, $key)
     {
+        $files = $part['files'] ?? [];
+        unset($part['files']);
         $ticket = $this->ticket($discord, $conversation, $channel);
         try {
-            $discord->post($ticket->discord_thread_id, $part, $key);
+            $discord->post($ticket->discord_thread_id, $part, $key, $files);
         } catch (DiscordException $e) {
             if ($e->getCode() !== 404) {
                 throw $e;
@@ -122,7 +136,7 @@ class SendToDiscord implements ShouldQueue
             // Someone deleted the thread in Discord, so start a new one.
             $ticket->delete();
             $ticket = $this->ticket($discord, $conversation, $channel);
-            $discord->post($ticket->discord_thread_id, $part, $key);
+            $discord->post($ticket->discord_thread_id, $part, $key, $files);
         }
     }
 
@@ -136,8 +150,9 @@ class SendToDiscord implements ShouldQueue
             return $ticket;
         }
 
-        $thread = $discord->createPrivateThread($channel->channel_id, Formatter::threadName($conversation));
-        $ticket = Ticket::create($keys + ['discord_thread_id' => $thread['id'], 'last_message_id' => $thread['id']]);
+        $name = Formatter::threadName($conversation);
+        $thread = $discord->createPrivateThread($channel->channel_id, $name);
+        $ticket = Ticket::create($keys + ['discord_thread_id' => $thread['id'], 'last_message_id' => $thread['id'], 'thread_name' => $name]);
         $this->addStaff($discord, $conversation, $ticket);
         $this->addCustomers($discord, $conversation, $ticket);
 

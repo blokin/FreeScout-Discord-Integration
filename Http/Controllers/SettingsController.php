@@ -32,6 +32,6 @@ class SettingsController extends Controller
             $back->with('flash_warning', __('Turn on Message Content Intent on the Bot page of the Discord Developer Portal. Without it, the bot cannot read messages.'));
         }
 
-        return $back->with('flash_success', __('Connected to Discord as :name. The /login and /logout commands are ready.', ['name' => $bot['username']]));
+        return $back->with('flash_success', __('Connected to Discord as :name. Its commands, such as /login and /status, are ready.', ['name' => $bot['username']]));
     }
 }
