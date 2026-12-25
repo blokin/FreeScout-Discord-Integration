@@ -5,7 +5,9 @@ namespace Modules\DiscordIntegration\Providers;
 use Illuminate\Support\ServiceProvider;
 use Modules\DiscordIntegration\Console\SyncMessages;
 use Modules\DiscordIntegration\Entities\Account;
+use Modules\DiscordIntegration\Entities\CustomerAccount;
 use Modules\DiscordIntegration\Entities\Message;
+use Modules\DiscordIntegration\Entities\Participant;
 use Modules\DiscordIntegration\Entities\Ticket;
 use Modules\DiscordIntegration\Services\Outbox;
 use Modules\DiscordIntegration\Services\Settings;
@@ -23,6 +25,8 @@ class DiscordIntegrationServiceProvider extends ServiceProvider
 
         $this->sendTicketsToDiscord();
         $this->receiveMessages();
+        $this->limitEmails();
+        $this->followCustomers();
 
         // Discord's approval page is opened by submitting a form, which FreeScout's security policy blocks otherwise.
         \Eventy::addFilter('csp.form_action', function ($value) {
@@ -88,6 +92,7 @@ class DiscordIntegrationServiceProvider extends ServiceProvider
         \Eventy::addAction('conversation.deleting', function ($conversation) {
             Ticket::where('conversation_id', $conversation->id)->delete();
             Message::where('conversation_id', $conversation->id)->delete();
+            Participant::where('conversation_id', $conversation->id)->delete();
         });
     }
 
@@ -100,6 +105,47 @@ class DiscordIntegrationServiceProvider extends ServiceProvider
             $schedule->command('discordintegration:sync')->everyMinute()->withoutOverlapping(10);
 
             return $schedule;
+        });
+    }
+
+    /**
+     * Customers who open a ticket from Discord choose whether they also get replies by email.
+     */
+    protected function limitEmails()
+    {
+        \Eventy::addFilter('conversation.skip_send_reply_to_customer', function ($skip, $conversation) {
+            $owner = $skip ? null : Participant::owner($conversation);
+            // People in CC are not in Discord, so they still need the email.
+            if (!$owner || $conversation->getCcArray() || $conversation->getBccArray()) {
+                return $skip;
+            }
+
+            return !$owner->email_replies;
+        }, 20, 2);
+
+        // The customer already sees their ticket in Discord, so they don't need "we got your message".
+        \Eventy::addFilter('autoreply.should_send', function ($send) {
+            return $send && !Outbox::isPaused();
+        });
+
+        \Eventy::addAction('conversation.after_subject_block', function ($conversation) {
+            $owner = Participant::owner($conversation);
+            if ($owner) {
+                echo view('discordintegration::partials/ticket_info', ['owner' => $owner])->render();
+            }
+        });
+    }
+
+    protected function followCustomers()
+    {
+        \Eventy::addAction('customer.merged', function ($customer, $merged) {
+            CustomerAccount::where('customer_id', $merged->id)->update(['customer_id' => $customer->id]);
+            Participant::where('customer_id', $merged->id)->update(['customer_id' => $customer->id]);
+        }, 20, 2);
+
+        \Eventy::addAction('customer.deleting', function ($customer) {
+            CustomerAccount::where('customer_id', $customer->id)->delete();
+            Participant::where('customer_id', $customer->id)->delete();
         });
     }
 

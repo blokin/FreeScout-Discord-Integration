@@ -8,18 +8,6 @@ use Modules\DiscordIntegration\Services\LastRequest;
 
 class InteractionTest extends ModuleTestCase
 {
-    protected function send(array $payload, array $headers = [])
-    {
-        $body = json_encode($payload);
-        $headers += [
-            'HTTP_X_SIGNATURE_TIMESTAMP' => '1700000000',
-            'HTTP_X_SIGNATURE_ED25519'   => bin2hex(sodium_crypto_sign_detached('1700000000'.$body, $this->signing_key)),
-            'CONTENT_TYPE'               => 'application/json',
-        ];
-
-        return $this->call('POST', route('discordintegration.interactions'), [], [], [], $headers, $body);
-    }
-
     protected function command($name)
     {
         return $this->send(['type' => 2, 'data' => ['name' => $name], 'member' => ['user' => ['id' => self::PERSON]]]);

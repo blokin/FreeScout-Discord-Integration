@@ -2,12 +2,12 @@
 
 Two-way Discord integration for FreeScout: open, reply to and manage support tickets from private Discord threads.
 
-**In development.** So far, new tickets and replies in FreeScout appear in private Discord threads, and staff can reply from there. Customers can't use it from Discord yet.
+**In development.** So far, new tickets and replies in FreeScout appear in private Discord threads, staff can reply from there, and customers can open and answer tickets from Discord.
 
 - [x] Bot connection, mailbox channels and staff account linking
 - [x] New tickets and replies appear in private Discord threads (private notes never do)
 - [x] Staff reply to customers from Discord
-- [ ] Customers open tickets from Discord, after confirming their email address, and messages sync back to FreeScout
+- [x] Customers open and answer tickets from Discord, after confirming their email address
 - [ ] Attachments, ticket status, assigning tickets, and adding customers to threads
 
 ## Requirements
@@ -56,9 +56,26 @@ By default Discord only shows these commands to people with the **Manage Threads
 
 If Discord can't be reached, FreeScout keeps trying for about a day. Other problems, such as a missing permission, are shown on the mailbox's **Discord** page.
 
+## Let customers open tickets
+
+1. In Discord, allow customers to use **View Channel**, **Read Message History** and **Send Messages in Threads** in the mailbox's channel. You can turn off **Send Messages** and creating threads. Never give customers **Manage Threads**, because it shows every ticket.
+2. On the mailbox's **Discord** page in FreeScout, click **Post the button**. This needs the Interactions Endpoint URL to be saved in Discord.
+
+How it works for a customer:
+
+- They press **Open a ticket** and fill in a form. The first time, they also enter an email address and get a link to confirm it, which works for 24 hours. The ticket opens after they confirm.
+- The confirmed address links their Discord account to the FreeScout customer with that address. A new customer is created if there is none.
+- They are added to a private thread for the ticket. They only see tickets that they opened from Discord, not ones that they sent by email.
+- What they write there is added to the ticket within about a minute, and pings the assigned staff member or the mailbox's role. Replies from FreeScout ping the customer.
+- They choose whether to get replies by email too, and can change that with the button in the thread. FreeScout shows staff which one applies. A reply with someone in CC is always emailed.
+- FreeScout's auto reply is not sent for these tickets.
+- To limit abuse, a customer can open 5 tickets an hour, and 3 confirmations a day can be requested per Discord account and per email address.
+
+A staff member who opens a ticket this way is the customer of that ticket, so what they write there is not sent as a staff reply.
+
 ## Reply from Discord
 
-Whatever linked staff write in a ticket's thread is sent to the customer as a reply, by email. **Treat the thread like the reply box, not like a private chat.** For internal comments, use a note in FreeScout.
+Whatever linked staff write in a ticket's thread is sent to the customer as a reply, by email unless the customer opened the ticket from Discord and turned emails off. **Treat the thread like the reply box, not like a private chat.** For internal comments, use a note in FreeScout.
 
 - Replies reach FreeScout within about a minute. The bot then adds a ✅ to the message.
 - A reply uses the mailbox's **Status After Replying** and **Default Assignee** settings.

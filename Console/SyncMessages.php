@@ -3,6 +3,7 @@
 namespace Modules\DiscordIntegration\Console;
 
 use Illuminate\Console\Command;
+use Modules\DiscordIntegration\Entities\TicketRequest;
 use Modules\DiscordIntegration\Services\Inbox;
 
 class SyncMessages extends Command
@@ -14,5 +15,6 @@ class SyncMessages extends Command
     public function handle(Inbox $inbox)
     {
         $inbox->sync();
+        TicketRequest::where('expires_at', '<', now())->delete();
     }
 }

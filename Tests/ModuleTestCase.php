@@ -38,6 +38,21 @@ abstract class ModuleTestCase extends TestCase
         $this->app->instance(Discord::class, $this->discord);
     }
 
+    /**
+     * Call the interactions address the way Discord does.
+     */
+    protected function send(array $payload, array $headers = [])
+    {
+        $body = json_encode($payload);
+        $headers += [
+            'HTTP_X_SIGNATURE_TIMESTAMP' => '1700000000',
+            'HTTP_X_SIGNATURE_ED25519'   => bin2hex(sodium_crypto_sign_detached('1700000000'.$body, $this->signing_key)),
+            'CONTENT_TYPE'               => 'application/json',
+        ];
+
+        return $this->call('POST', route('discordintegration.interactions'), [], [], [], $headers, $body);
+    }
+
     protected function loginAs($role = User::ROLE_USER)
     {
         $user = factory(User::class)->create(['role' => $role]);

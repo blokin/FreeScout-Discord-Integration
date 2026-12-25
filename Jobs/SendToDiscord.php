@@ -3,8 +3,6 @@
 namespace Modules\DiscordIntegration\Jobs;
 
 use App\Conversation;
-use App\Thread;
-use App\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -12,11 +10,14 @@ use Illuminate\Queue\InteractsWithQueue;
 use Modules\DiscordIntegration\Entities\Account;
 use Modules\DiscordIntegration\Entities\Channel;
 use Modules\DiscordIntegration\Entities\Message;
+use Modules\DiscordIntegration\Entities\Participant;
 use Modules\DiscordIntegration\Entities\Ticket;
 use Modules\DiscordIntegration\Exceptions\DiscordException;
+use Modules\DiscordIntegration\Services\Buttons;
 use Modules\DiscordIntegration\Services\Discord;
 use Modules\DiscordIntegration\Services\Formatter;
 use Modules\DiscordIntegration\Services\Outbox;
+use Modules\DiscordIntegration\Services\Pings;
 
 /**
  * Sends a conversation's waiting messages to its private Discord thread, oldest first.
@@ -30,6 +31,8 @@ class SendToDiscord implements ShouldQueue
     public $timeout = 120;
 
     public $conversation_id;
+
+    protected $warning = '';
 
     public function __construct($conversation_id)
     {
@@ -47,6 +50,9 @@ class SendToDiscord implements ShouldQueue
         try {
             $this->send($discord, $conversation, $channel);
             $channel->clearError();
+            if ($this->warning) {
+                $channel->noteError($this->warning);
+            }
         } catch (DiscordException $e) {
             if ($e->retry_after && $this->job) {
                 // Discord asked us to slow down, which is normal.
@@ -76,13 +82,16 @@ class SendToDiscord implements ShouldQueue
                 continue;
             }
 
-            $ping = $this->ping($conversation, $channel, $message->thread);
+            $extras = Pings::forThread($conversation, $channel, $message->thread);
+            if ($message->thread->first && Participant::owner($conversation)) {
+                $extras['components'] = Buttons::emailReplies();
+            }
             foreach (Formatter::parts($message->thread, $conversation) as $i => $part) {
                 if ($i < $message->parts_sent) {
                     continue;
                 }
                 if ($i === 0) {
-                    $part += $ping;
+                    $part += $extras;
                 }
                 try {
                     $this->post($discord, $conversation, $channel, $part, 'fs-'.$message->id.'-'.$i);
@@ -99,43 +108,6 @@ class SendToDiscord implements ShouldQueue
             }
             $message->update(['status' => Message::SENT]);
         }
-    }
-
-    /**
-     * The part of a Discord message that pings whoever should look at it.
-     */
-    protected function ping($conversation, $channel, $thread)
-    {
-        if ($conversation->user_id) {
-            $id = $this->assigneeToPing($conversation, $thread);
-
-            return $id ? ['content' => '<@'.$id.'>', 'allowed_mentions' => ['parse' => [], 'users' => [$id]]] : [];
-        }
-
-        $id = $channel->ping_role_id;
-        if (!$id || (int) $thread->type !== Thread::TYPE_CUSTOMER) {
-            return [];
-        }
-
-        return ['content' => '<@&'.$id.'>', 'allowed_mentions' => ['parse' => [], 'roles' => [$id]]];
-    }
-
-    /**
-     * The Discord ID of the staff member the ticket is assigned to, unless they wrote the message themselves.
-     */
-    protected function assigneeToPing($conversation, $thread)
-    {
-        $user = User::find($conversation->user_id);
-        // A ping also adds the person to the thread, so they must be allowed to see the ticket.
-        if (!$user || !$user->isActive() || !$conversation->mailbox->userHasAccess($user->id, $user)) {
-            return null;
-        }
-        if ((int) $thread->type === Thread::TYPE_MESSAGE && $thread->created_by_user_id == $user->id) {
-            return null;
-        }
-        $account = Account::forUser($user->id);
-
-        return $account ? $account->discord_id : null;
     }
 
     protected function post(Discord $discord, $conversation, $channel, array $part, $key)
@@ -159,12 +131,15 @@ class SendToDiscord implements ShouldQueue
         $keys = ['conversation_id' => $conversation->id, 'channel_id' => $channel->channel_id];
         $ticket = Ticket::where($keys)->first();
         if ($ticket) {
+            $this->addCustomers($discord, $conversation, $ticket);
+
             return $ticket;
         }
 
         $thread = $discord->createPrivateThread($channel->channel_id, Formatter::threadName($conversation));
         $ticket = Ticket::create($keys + ['discord_thread_id' => $thread['id'], 'last_message_id' => $thread['id']]);
         $this->addStaff($discord, $conversation, $ticket);
+        $this->addCustomers($discord, $conversation, $ticket);
 
         return $ticket;
     }
@@ -182,6 +157,31 @@ class SendToDiscord implements ShouldQueue
                 // They may have left the server or can't see the channel. The ticket matters more.
                 \Helper::logException($e, '[Discord Integration] Could not add a staff member to a thread: ');
             }
+        }
+    }
+
+    /**
+     * Add the customers of a ticket that was opened from Discord, if they aren't in the thread yet.
+     */
+    protected function addCustomers(Discord $discord, $conversation, $ticket)
+    {
+        foreach (Participant::where('conversation_id', $conversation->id)->get() as $participant) {
+            if ($participant->discord_thread_id === $ticket->discord_thread_id) {
+                continue;
+            }
+            try {
+                $discord->addToThread($ticket->discord_thread_id, $participant->discord_id);
+            } catch (DiscordException $e) {
+                if ($e->isTemporary()) {
+                    throw $e;
+                }
+                // They can't see the thread, so email is the only way left to reach them.
+                $participant->email_replies = true;
+                $this->warning = __('The customer of ticket #:number could not be added to its thread, so replies are emailed to them. Check that customers can view the channel.', ['number' => $conversation->number]);
+                \Helper::logException($e, '[Discord Integration] Could not add a customer to a thread: ');
+            }
+            $participant->discord_thread_id = $ticket->discord_thread_id;
+            $participant->save();
         }
     }
 }

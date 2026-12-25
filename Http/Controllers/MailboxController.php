@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Modules\DiscordIntegration\Entities\Channel;
 use Modules\DiscordIntegration\Entities\Ticket;
 use Modules\DiscordIntegration\Exceptions\DiscordException;
+use Modules\DiscordIntegration\Services\Buttons;
 use Modules\DiscordIntegration\Services\Discord;
 use Modules\DiscordIntegration\Services\Outbox;
 use Modules\DiscordIntegration\Services\Permissions;
@@ -121,5 +122,32 @@ class MailboxController extends Controller
         }
 
         return $back->with('flash_success_floating', __('Settings updated'));
+    }
+
+    /**
+     * Post the message with the "Open a ticket" button in the mailbox's channel.
+     */
+    public function postButton($id, Discord $discord)
+    {
+        $mailbox = Mailbox::findOrFail($id);
+        $channel = Channel::where('mailbox_id', $mailbox->id)->firstOrFail();
+        $back = redirect()->route('discordintegration.mailbox', ['id' => $mailbox->id]);
+
+        try {
+            if (empty($discord->application()['interactions_endpoint_url'])) {
+                return $back->with('flash_error', __('The button would not work yet. First save the Interactions Endpoint URL on the General Information page of the Discord Developer Portal.'));
+            }
+            $discord->post($channel->channel_id, [
+                'embeds'     => [[
+                    'title'       => __('Need help?'),
+                    'description' => __('Open a ticket and we will answer you in a private thread that only you and our staff can see.'),
+                ]],
+                'components' => Buttons::openTicket($mailbox->id),
+            ], uniqid('button-'));
+        } catch (DiscordException $e) {
+            return $back->with('flash_error', $e->getMessage());
+        }
+
+        return $back->with('flash_success', __('The button is now in #:channel. You can pin that message, or delete older ones.', ['channel' => $channel->channel_name]));
     }
 }

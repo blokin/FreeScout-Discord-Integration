@@ -5,7 +5,12 @@ Route::group(['middleware' => 'web', 'prefix' => \Helper::getSubdirectory(), 'na
         Route::post('/discord-integration/check', 'SettingsController@check')->name('discordintegration.check');
         Route::get('/mailbox/discord-integration/{id}', 'MailboxController@edit')->name('discordintegration.mailbox');
         Route::post('/mailbox/discord-integration/{id}', 'MailboxController@save');
+        Route::post('/mailbox/discord-integration/{id}/button', 'MailboxController@postButton')->name('discordintegration.mailbox.button');
     });
+
+    // For customers, who don't have a login. The key in the address proves that they got the email.
+    Route::get('/discord-integration/confirm/{id}/{key}', 'ConfirmController@show')->name('discordintegration.confirm');
+    Route::post('/discord-integration/confirm/{id}/{key}', 'ConfirmController@confirm');
 
     Route::group(['middleware' => 'auth'], function () {
         Route::get('/discord-integration/account', 'AccountController@show')->name('discordintegration.account');

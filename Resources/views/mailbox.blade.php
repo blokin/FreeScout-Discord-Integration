@@ -108,6 +108,16 @@
                     </div>
                 </div>
             </form>
+
+            @if ($channel)
+                <h3 class="subheader">{{ __('Tickets From Discord') }}</h3>
+                <p>{{ __('Post a message with an "Open a ticket" button in #:channel. Customers confirm their email address once, then talk to you in a private thread.', ['channel' => $channel->channel_name]) }}</p>
+                <p>{{ __('In Discord, customers need the View Channel, Read Message History and Send Messages in Threads permissions in that channel. Never give them Manage Threads, which shows every ticket.') }}</p>
+                <form method="POST" action="{{ route('discordintegration.mailbox.button', ['id' => $mailbox->id]) }}">
+                    {{ csrf_field() }}
+                    <button type="submit" class="btn btn-default">{{ __('Post the button') }}</button>
+                </form>
+            @endif
         @endif
     </div>
 @endsection

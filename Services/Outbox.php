@@ -16,18 +16,31 @@ class Outbox
     protected static $paused = false;
 
     /**
+     * Do something without sending the new FreeScout messages to Discord.
+     */
+    public static function pause(\Closure $callback)
+    {
+        self::$paused = true;
+        try {
+            return $callback();
+        } finally {
+            self::$paused = false;
+        }
+    }
+
+    public static function isPaused()
+    {
+        return self::$paused;
+    }
+
+    /**
      * Add a message that came from Discord to FreeScout, without sending it back to Discord.
      *
      * @param \Closure $create Returns the new FreeScout thread
      */
     public static function addFromDiscord(\Closure $create)
     {
-        self::$paused = true;
-        try {
-            $thread = $create();
-        } finally {
-            self::$paused = false;
-        }
+        $thread = self::pause($create);
         // FreeScout reports staff replies again later, after the "Undo" period.
         Message::updateOrCreate(['thread_id' => $thread->id], ['conversation_id' => $thread->conversation_id, 'status' => Message::SENT]);
 

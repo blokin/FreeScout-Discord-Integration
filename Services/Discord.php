@@ -141,11 +141,19 @@ class Discord
     }
 
     /**
+     * Settings from the Discord Developer Portal.
+     */
+    public function application()
+    {
+        return $this->asBot('GET', '/applications/@me');
+    }
+
+    /**
      * Whether Message Content Intent is on. Discord sends the bot empty messages without it.
      */
     public function canReadMessages()
     {
-        $flags = (int) ($this->asBot('GET', '/applications/@me')['flags'] ?? 0);
+        $flags = (int) ($this->application()['flags'] ?? 0);
 
         return (bool) ($flags & (self::FLAG_MESSAGE_CONTENT | self::FLAG_MESSAGE_CONTENT_LIMITED));
     }
@@ -199,7 +207,7 @@ class Discord
 
     protected function request($method, $path, array $options = [])
     {
-        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.3.1)';
+        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.4.0)';
         $options['http_errors'] = false;
         $url = rtrim(config('discordintegration.api_url'), '/').$path;
 

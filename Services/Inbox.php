@@ -8,6 +8,7 @@ use App\Mailbox;
 use App\Thread;
 use Modules\DiscordIntegration\Entities\Account;
 use Modules\DiscordIntegration\Entities\Channel;
+use Modules\DiscordIntegration\Entities\Participant;
 use Modules\DiscordIntegration\Entities\Ticket;
 use Modules\DiscordIntegration\Exceptions\DiscordException;
 
@@ -92,6 +93,7 @@ class Inbox
             return;
         }
 
+        $from_customer = false;
         // Discord IDs grow over time, so newer messages have higher ones.
         while ((int) $newest_id > (int) $ticket->last_message_id) {
             $messages = $this->discord->messagesAfter($ticket->discord_thread_id, $ticket->last_message_id);
@@ -100,13 +102,20 @@ class Inbox
                 $ticket->update(['last_message_id' => $newest_id]);
             }
             foreach ($messages as $message) {
-                $this->receive($ticket, $message);
+                $from_customer = $this->receive($ticket, $message) || $from_customer;
                 $ticket->last_message_id = $message['id'];
                 $ticket->syncOriginal();
             }
         }
+
+        if ($from_customer) {
+            $this->pingStaff($ticket);
+        }
     }
 
+    /**
+     * @return bool Whether a customer's message was added
+     */
     protected function receive($ticket, array $message)
     {
         $written = in_array($message['type'], self::WRITTEN_TYPES, true)
@@ -115,11 +124,13 @@ class Inbox
         if (!$written) {
             $this->markHandled($ticket, $message);
 
-            return;
+            return false;
         }
 
         $conversation = Conversation::find($ticket->conversation_id);
-        $user = Account::findActiveUser($message['author']['id']);
+        // Staff can open tickets too, and are the customer there.
+        $participant = Participant::forPerson($ticket->conversation_id, $message['author']['id']);
+        $user = $participant ? null : Account::findActiveUser($message['author']['id']);
         $text = trim((string) $message['content']);
 
         if ($text === '' && !$this->discord->canReadMessages()) {
@@ -127,49 +138,57 @@ class Inbox
             throw new DiscordException(__('Turn on Message Content Intent on the Bot page of the Discord Developer Portal. Without it, the bot cannot read messages.'), 403);
         }
 
-        $problem = $this->problem($conversation, $user, $text);
-        $added = $this->markHandled($ticket, $message, function () use ($problem, $conversation, $user, $message) {
-            if (!$problem) {
+        $problem = $this->problem($conversation, $participant, $user, $text);
+        $added = $this->markHandled($ticket, $message, function () use ($problem, $conversation, $participant, $user, $message) {
+            if ($problem) {
+                return;
+            }
+            if ($participant) {
+                $this->addCustomerReply($conversation, $participant, Formatter::toHtml($message));
+            } else {
                 $this->addStaffReply($conversation, $user, Formatter::toHtml($message));
             }
         });
 
         if (!$added) {
-            return;
+            return false;
         }
         if (!$problem) {
             $this->tryTo(function () use ($ticket, $message) {
                 $this->discord->react($ticket->discord_thread_id, $message['id'], self::SENT_EMOJI);
             });
             if (!empty($message['attachments'])) {
-                $this->explain($ticket, $message, __('Your text was sent, but attachments can only be sent from FreeScout for now.'));
+                $this->explain($ticket, $message, __('Your text was sent, but the attachment was not. Attachments do not work here yet.'));
             }
 
-            return;
+            return (bool) $participant;
         }
 
         $key = 'discordintegration.notice.'.md5($ticket->id.$message['author']['id'].$problem);
         if (\Cache::add($key, 1, now()->addMinutes(self::NOTICE_MINUTES))) {
             $this->explain($ticket, $message, $problem);
         }
+
+        return false;
     }
 
     /**
      * Why a message can't be sent, or an empty string.
      */
-    protected function problem($conversation, $user, $text)
+    protected function problem($conversation, $participant, $user, $text)
     {
-        if (!$user) {
+        if (!$participant && !$user) {
             return __('Your messages here are not sent to FreeScout, because your Discord account is not linked to it. Staff can link their account here: :url', ['url' => route('discordintegration.account')]);
         }
-        if (!$conversation || !$conversation->isPublished()) {
+        // FreeScout brings a deleted ticket back when its customer writes again.
+        if (!$conversation || (!$participant && !$conversation->isPublished())) {
             return __('This was not sent, because the ticket was deleted in FreeScout.');
         }
-        if (!$conversation->mailbox->userHasAccess($user->id, $user)) {
+        if ($user && !$conversation->mailbox->userHasAccess($user->id, $user)) {
             return __('Your messages here are not sent, because your FreeScout account does not have access to this mailbox.');
         }
         if ($text === '') {
-            return __('This was not sent, because only text can be sent to FreeScout for now.');
+            return __('This was not sent, because only text works here for now.');
         }
 
         return '';
@@ -240,6 +259,42 @@ class Inbox
         if ($new_status !== $old_status) {
             event(new ConversationStatusChanged($conversation));
             \Eventy::action('conversation.status_changed', $conversation, $user, true, $old_status);
+        }
+    }
+
+    protected function addCustomerReply($conversation, $participant, $html)
+    {
+        $email = $conversation->customer_email;
+        $thread = Outbox::addFromDiscord(function () use ($conversation, $participant, $html) {
+            return Thread::createExtended([
+                'type'            => Thread::TYPE_CUSTOMER,
+                'body'            => $html,
+                // Customers can't take their own ticket out of the spam folder.
+                'status'          => $conversation->isSpam() ? Conversation::STATUS_SPAM : Conversation::STATUS_ACTIVE,
+                'cc'              => $conversation->getCcArray(),
+                'has_attachments' => $conversation->has_attachments,
+            ], $conversation, $participant->customer);
+        });
+        $thread->has_attachments = false;
+        $thread->status = $conversation->status;
+        $thread->save();
+
+        // FreeScout switches to the customer's main address, but they may use another one here.
+        $conversation->customer_email = $email;
+        $conversation->save();
+    }
+
+    /**
+     * Customers' messages don't notify staff by themselves. One ping covers everything that is new.
+     */
+    protected function pingStaff($ticket)
+    {
+        $conversation = Conversation::find($ticket->conversation_id);
+        $ping = Pings::staff($conversation, Channel::forMailbox($conversation->mailbox_id) ?: new Channel());
+        if ($ping) {
+            $this->tryTo(function () use ($ticket, $ping) {
+                $this->discord->post($ticket->discord_thread_id, $ping, 'ping-'.$ticket->last_message_id);
+            });
         }
     }
 
