@@ -72,6 +72,7 @@ class Cleaner
             $query->whereIn('status', [Conversation::STATUS_CLOSED, Conversation::STATUS_SPAM])
                 ->orWhere('state', Conversation::STATE_DELETED);
         });
+        $query->where('created_at', '<', $before);
         // FreeScout doesn't set closed_at every time, but one of these always changes.
         foreach (['closed_at', 'last_reply_at', 'user_updated_at'] as $date) {
             $query->where(function ($query) use ($date, $before) {

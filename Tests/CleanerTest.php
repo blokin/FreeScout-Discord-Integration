@@ -26,7 +26,7 @@ class CleanerTest extends StaffTestCase
     protected function closedFor($days, array $changes = [])
     {
         $date = Carbon::now()->subDays($days);
-        Conversation::where('id', $this->conversation->id)->update($changes + ['closed_at' => $date, 'last_reply_at' => $date, 'user_updated_at' => $date]);
+        Conversation::where('id', $this->conversation->id)->update($changes + ['created_at' => $date, 'closed_at' => $date, 'last_reply_at' => $date, 'user_updated_at' => $date]);
     }
 
     /**
@@ -62,6 +62,10 @@ class CleanerTest extends StaffTestCase
             $this->closedFor(8, [$date => Carbon::now()->subDays(6)]);
             $this->assertSame([], $this->clean(), $date);
         }
+
+        // A new ticket is safe even if FreeScout never filled in the other dates.
+        $this->closedFor(8, ['created_at' => Carbon::now(), 'closed_at' => null, 'last_reply_at' => null, 'user_updated_at' => null]);
+        $this->assertSame([], $this->clean());
 
         foreach ([Conversation::STATUS_ACTIVE, Conversation::STATUS_PENDING] as $status) {
             $this->closedFor(8, ['status' => $status]);
