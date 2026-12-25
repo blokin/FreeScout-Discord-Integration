@@ -4,6 +4,7 @@ namespace Modules\DiscordIntegration\Tests;
 
 use App\User;
 use Modules\DiscordIntegration\Entities\Account;
+use Modules\DiscordIntegration\Services\LastRequest;
 
 class InteractionTest extends ModuleTestCase
 {
@@ -36,6 +37,19 @@ class InteractionTest extends ModuleTestCase
         $this->send(['type' => 1], ['HTTP_X_SIGNATURE_ED25519' => ''])->assertStatus(401);
         // The signature covers the timestamp too.
         $this->send(['type' => 1], ['HTTP_X_SIGNATURE_TIMESTAMP' => '1700000001'])->assertStatus(401);
+    }
+
+    public function testExplainsWhyARequestFailed()
+    {
+        $this->send(['type' => 1]);
+        $this->send(['type' => 1], ['HTTP_X_SIGNATURE_ED25519' => str_repeat('0', 128)]);
+        $this->send(['type' => 1], ['HTTP_X_SIGNATURE_ED25519' => '']);
+
+        $results = array_column(LastRequest::all(), 'result');
+        $this->assertCount(3, $results);
+        $this->assertStringContainsString('headers are missing', $results[0]);
+        $this->assertStringContainsString('does not match', $results[1]);
+        $this->assertSame('accepted', $results[2]);
     }
 
     public function testRejectsEverythingWithoutAPublicKey()

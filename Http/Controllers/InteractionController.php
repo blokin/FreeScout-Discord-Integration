@@ -5,6 +5,7 @@ namespace Modules\DiscordIntegration\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Modules\DiscordIntegration\Entities\Account;
+use Modules\DiscordIntegration\Services\LastRequest;
 use Modules\DiscordIntegration\Services\Settings;
 use Modules\DiscordIntegration\Services\Signature;
 
@@ -27,13 +28,13 @@ class InteractionController extends Controller
     public function handle(Request $request)
     {
         $body = $request->getContent();
+        $timestamp = (string) $request->header('X-Signature-Timestamp');
+        $signature = $request->header('X-Signature-Ed25519');
 
-        if (!Signature::isValid(
-            $body,
-            (string) $request->header('X-Signature-Timestamp'),
-            $request->header('X-Signature-Ed25519'),
-            Settings::publicKey()
-        )) {
+        $valid = Signature::isValid($body, $timestamp, $signature, Settings::publicKey());
+        LastRequest::record($request, $valid);
+
+        if (!$valid) {
             return response('Invalid request signature', 401);
         }
 

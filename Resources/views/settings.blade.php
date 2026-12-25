@@ -4,6 +4,7 @@
         return $settings['discordintegration.'.$name];
     };
     $permissions = \Modules\DiscordIntegration\Services\Permissions::required();
+    $last_requests = \Modules\DiscordIntegration\Services\LastRequest::all();
 @endphp
 <form class="form-horizontal margin-top margin-bottom" method="POST" action="">
     {{ csrf_field() }}
@@ -59,6 +60,16 @@
         <div class="col-sm-6">
             <input id="dt_interactions" type="text" class="form-control" readonly value="{{ route('discordintegration.interactions') }}">
             <p class="form-help">{{ __('For the General Information page. Save the public key above first, because Discord tests this address when you save it.') }}</p>
+            @if ($last_requests)
+                <p class="form-help">{{ __('Latest requests received:') }}</p>
+                <ul class="form-help" id="dt_last_requests">
+                    @foreach ($last_requests as $last)
+                        <li>{{ App\User::dateFormat($last['time'], 'M j, H:i:s') }}: {{ $last['result'] }} ({{ $last['agent'] }})</li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="form-help">{{ __('No requests received yet.') }}</p>
+            @endif
         </div>
     </div>
 
