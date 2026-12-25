@@ -45,8 +45,9 @@ class MailboxController extends Controller
         $back = redirect()->route('discordintegration.mailbox', ['id' => $mailbox->id]);
 
         $request->validate([
-            'channel_id'   => 'nullable|digits_between:17,20',
-            'ping_role_id' => 'nullable|digits_between:17,20',
+            'channel_id'        => 'nullable|digits_between:17,20',
+            'ping_role_id'      => 'nullable|digits_between:17,20',
+            'delete_after_days' => 'nullable|integer|between:1,3650',
         ]);
         $channel_id = (string) $request->channel_id;
 
@@ -90,12 +91,13 @@ class MailboxController extends Controller
         }
 
         $mapping = Channel::updateOrCreate(['mailbox_id' => $mailbox->id], [
-            'guild_id'       => $channel['guild_id'],
-            'channel_id'     => $channel['id'],
-            'channel_name'   => $channel['name'],
-            'enabled'        => (bool) $request->enabled,
-            'ping_role_id'   => $role['id'] ?? null,
-            'ping_role_name' => $role['name'] ?? null,
+            'guild_id'          => $channel['guild_id'],
+            'channel_id'        => $channel['id'],
+            'channel_name'      => $channel['name'],
+            'enabled'           => (bool) $request->enabled,
+            'ping_role_id'      => $role['id'] ?? null,
+            'ping_role_name'    => $role['name'] ?? null,
+            'delete_after_days' => $request->delete_after_days ?: null,
         ]);
 
         $mapping->clearError();

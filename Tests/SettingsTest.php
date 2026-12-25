@@ -135,6 +135,26 @@ class SettingsTest extends ModuleTestCase
         $this->assertNull(Channel::forMailbox($mailbox->id)->ping_role_id);
     }
 
+    public function testChoosesWhenThreadsAreDeleted()
+    {
+        $mailbox = factory(Mailbox::class)->create();
+        $this->loginAs(User::ROLE_ADMIN);
+        $url = route('discordintegration.mailbox', ['id' => $mailbox->id]);
+        $data = ['channel_id' => self::CHANNEL, 'enabled' => 1];
+
+        $this->post($url, $data);
+        $this->assertNull(Channel::forMailbox($mailbox->id)->delete_after_days);
+
+        $this->post($url, $data + ['delete_after_days' => '7']);
+        $this->assertEquals(7, Channel::forMailbox($mailbox->id)->delete_after_days);
+        $this->assertPageShows('name="delete_after_days" class="form-control" value="7"', $this->get($url));
+
+        foreach (['0', '-1', 'x'] as $wrong) {
+            $this->post($url, $data + ['delete_after_days' => $wrong])->assertSessionHasErrors('delete_after_days');
+        }
+        $this->assertEquals(7, Channel::forMailbox($mailbox->id)->delete_after_days);
+    }
+
     public function testTwoMailboxesCannotShareAChannel()
     {
         $first = factory(Mailbox::class)->create();

@@ -88,6 +88,18 @@
                     </div>
                 </div>
 
+                <div class="form-group{{ $errors->has('delete_after_days') ? ' has-error' : '' }}">
+                    <label for="delete_after_days" class="col-sm-2 control-label">{{ __('Delete Closed Threads After') }}</label>
+                    <div class="col-sm-6">
+                        <div class="input-group input-sized">
+                            <input id="delete_after_days" type="number" min="1" max="3650" name="delete_after_days" class="form-control" value="{{ old('delete_after_days', $channel ? $channel->delete_after_days : '') }}">
+                            <span class="input-group-addon">{{ __('days') }}</span>
+                        </div>
+                        @include('partials/field_error', ['field' => 'delete_after_days'])
+                        <p class="form-help">{{ __('Deletes a ticket\'s Discord thread once the ticket has been closed this long without a reply. This includes tickets that are already closed, and cannot be undone in Discord. The ticket stays in FreeScout. Leave empty to keep all threads.') }}</p>
+                    </div>
+                </div>
+
                 <div class="form-group">
                     <label for="enabled" class="col-sm-2 control-label">{{ __('Active') }}</label>
                     <div class="col-sm-6">

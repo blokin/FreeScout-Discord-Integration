@@ -12,7 +12,7 @@ class Channel extends Model
 {
     protected $table = 'discordintegration_channels';
 
-    protected $fillable = ['mailbox_id', 'guild_id', 'channel_id', 'channel_name', 'enabled', 'ping_role_id', 'ping_role_name'];
+    protected $fillable = ['mailbox_id', 'guild_id', 'channel_id', 'channel_name', 'enabled', 'ping_role_id', 'ping_role_name', 'delete_after_days'];
 
     protected $casts = ['enabled' => 'boolean'];
 
