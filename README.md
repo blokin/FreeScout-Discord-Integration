@@ -2,13 +2,14 @@
 
 Two-way Discord integration for FreeScout: open, reply to and manage support tickets from private Discord threads.
 
-**In development.** So far, new tickets and replies in FreeScout appear in private Discord threads, staff can reply from there, and customers can open and answer tickets from Discord.
+- Every ticket gets its own private thread in the Discord channel you choose for its mailbox. Only staff and the ticket's customer can see it.
+- Staff read and answer tickets from Discord. Replies reach the customer as usual, by email or in Discord.
+- Customers open tickets with a button and a short form, after confirming their email address once.
+- Staff change the status, assign tickets and add customers from Discord.
+- Attachments go both ways.
+- Private notes never go to Discord.
 
-- [x] Bot connection, mailbox channels and staff account linking
-- [x] New tickets and replies appear in private Discord threads (private notes never do)
-- [x] Staff reply to customers from Discord
-- [x] Customers open and answer tickets from Discord, after confirming their email address
-- [x] Attachments, ticket status, assigning tickets, and adding customers to threads
+![The Discord page of a mailbox in FreeScout, with the channel, the role to ping, and when to delete closed threads](docs/mailbox.png)
 
 ## Requirements
 
@@ -18,8 +19,8 @@ Two-way Discord integration for FreeScout: open, reply to and manage support tic
 
 ## Install
 
-1. Download this repository as a ZIP file and extract it into FreeScout's `Modules` folder.
-2. Rename the extracted folder to exactly `DiscordIntegration`.
+1. Download `DiscordIntegration.zip` from the [latest release](https://github.com/blokin/FreeScout-Discord-Integration/releases/latest).
+2. Extract it into FreeScout's `Modules` folder, so that you get `Modules/DiscordIntegration`.
 3. In FreeScout, open **Manage > Modules** and activate **Discord Integration**.
 
 ## Set up the Discord bot
@@ -36,6 +37,8 @@ Keep **Manage > Settings > Discord** open in FreeScout while you do this.
 8. In FreeScout, click **Add to a Discord server**, then **Test connection and add commands**.
 9. Open a mailbox's settings, choose **Discord**, and pick a regular text channel. FreeScout tells you if the bot is missing any permissions there.
 
+![The Discord settings in FreeScout](docs/settings.png)
+
 Never put the bot token or client secret in a Discord message, GitHub issue or commit. FreeScout stores both encrypted.
 
 ## Link staff accounts
@@ -44,11 +47,13 @@ Staff type `/login` in Discord and follow the private link, or open **Discord** 
 
 By default Discord only shows these commands to people with the **Manage Threads** permission. Anyone with that permission can read every private thread in the channel, so give it only to staff.
 
+If you deny permissions to **@everyone** in a ticket channel, allow **View Channel**, **Send Messages in Threads**, **Manage Threads** and **Use Application Commands** there for your staff role. Otherwise only server administrators can see the tickets and use the commands.
+
 ## What appears in Discord
 
 - Each new ticket gets a private thread in its mailbox's channel, named after the ticket's number and subject. An older ticket gets one the next time someone replies to it.
 - Customer messages and staff replies are posted there. A staff reply appears about 15 seconds after it is sent, once FreeScout's **Undo** option has expired.
-- Private notes, drafts and spam are never sent. 
+- Private notes, drafts and spam are never sent.
 - Staff replies use the sender name that customers see in emails, set under **From Name** in the mailbox's settings.
 - Staff who linked their account and have access to the mailbox are added to the thread. Anyone with **Manage Threads** can also find it in the channel's thread list.
 - The staff member a ticket is assigned to is pinged for every message in it, except their own.
@@ -58,7 +63,7 @@ If Discord can't be reached, FreeScout keeps trying for about a day. Other probl
 
 ## Let customers open tickets
 
-1. In Discord, allow customers to use **View Channel**, **Read Message History** and **Send Messages in Threads** in the mailbox's channel. You can turn off **Send Messages** and creating threads. Never give customers **Manage Threads**, because it shows every ticket.
+1. In Discord, allow customers to use **View Channel**, **Read Message History**, **Send Messages in Threads** and **Attach Files** in the mailbox's channel. Without Attach Files, they can't send screenshots. You can turn off **Send Messages** and creating threads. Never give customers **Manage Threads**, because it shows every ticket.
 2. On the mailbox's **Discord** page in FreeScout, click **Post the button**. This needs the Interactions Endpoint URL to be saved in Discord.
 
 How it works for a customer:
@@ -110,7 +115,11 @@ Whatever linked staff write in a ticket's thread is sent to the customer as a re
 
 ## Update
 
-Deactivate the module under **Manage > Modules**, replace the files in `Modules/DiscordIntegration`, and activate it again. Your settings are kept. Activating it also updates the database. Then click **Test connection and add commands** under **Manage > Settings > Discord**, in case there are new commands.
+When there is a new version, **Manage > Modules** shows an update button. Your settings are kept.
+
+To update by hand instead, deactivate the module, replace the files in `Modules/DiscordIntegration` with the ones from the new release, and activate it again. Activating it also updates the database.
+
+After either one, click **Test connection and add commands** under **Manage > Settings > Discord**, in case there are new commands.
 
 ## Tests
 
