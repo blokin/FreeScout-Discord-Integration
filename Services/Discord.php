@@ -12,6 +12,8 @@ use Modules\DiscordIntegration\Exceptions\DiscordException;
 class Discord
 {
     const CHANNEL_TEXT = 0;
+    const THREAD_PRIVATE = 12;
+    const WEEK_IN_MINUTES = 10080;
 
     /**
      * The bot's own Discord user.
@@ -65,6 +67,38 @@ class Discord
     }
 
     /**
+     * Start a private thread that only invited people and staff can see.
+     */
+    public function createPrivateThread($channel_id, $name)
+    {
+        return $this->asBot('POST', '/channels/'.$channel_id.'/threads', ['json' => [
+            'name'                  => $name,
+            'type'                  => self::THREAD_PRIVATE,
+            // Only staff may add people.
+            'invitable'             => false,
+            'auto_archive_duration' => self::WEEK_IN_MINUTES,
+        ]]);
+    }
+
+    public function addToThread($thread_id, $discord_id)
+    {
+        $this->asBot('PUT', '/channels/'.$thread_id.'/thread-members/'.$discord_id);
+    }
+
+    /**
+     * Post a message. Posting the same $key again within a few minutes does not create a duplicate.
+     */
+    public function post($channel_id, array $message, $key)
+    {
+        return $this->asBot('POST', '/channels/'.$channel_id.'/messages', ['json' => $message + [
+            'nonce'            => $key,
+            'enforce_nonce'    => true,
+            // Text in a ticket must never ping anyone.
+            'allowed_mentions' => ['parse' => []],
+        ]]);
+    }
+
+    /**
      * Create the slash commands, or update them if they already exist.
      */
     public function registerCommands()
@@ -113,7 +147,7 @@ class Discord
 
     protected function request($method, $path, array $options = [])
     {
-        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.1.1)';
+        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.2.0)';
         $options['http_errors'] = false;
         $url = rtrim(config('discordintegration.api_url'), '/').$path;
 
@@ -128,7 +162,9 @@ class Discord
 
         if ($status < 200 || $status >= 300) {
             $reason = $data['message'] ?? $data['error_description'] ?? $data['error'] ?? $response->getReasonPhrase();
-            throw new DiscordException(__('Discord returned an error: :error', ['error' => $reason.' ('.$status.')']), $status);
+            $exception = new DiscordException(__('Discord returned an error: :error', ['error' => $reason.' ('.$status.')']), $status);
+            $exception->retry_after = (int) ceil($data['retry_after'] ?? 0);
+            throw $exception;
         }
 
         return $data;

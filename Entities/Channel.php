@@ -2,6 +2,7 @@
 
 namespace Modules\DiscordIntegration\Entities;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -14,6 +15,27 @@ class Channel extends Model
     protected $fillable = ['mailbox_id', 'guild_id', 'channel_id', 'channel_name', 'enabled'];
 
     protected $casts = ['enabled' => 'boolean'];
+
+    protected $dates = ['last_error_at'];
+
+    /**
+     * Remember why sending failed, so that the mailbox's Discord page can show it.
+     */
+    public function noteError($error)
+    {
+        $this->last_error = mb_substr($error, 0, 191);
+        $this->last_error_at = Carbon::now();
+        $this->save();
+    }
+
+    public function clearError()
+    {
+        if ($this->last_error !== null) {
+            $this->last_error = null;
+            $this->last_error_at = null;
+            $this->save();
+        }
+    }
 
     public static function forMailbox($mailbox_id)
     {

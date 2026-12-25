@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Modules\DiscordIntegration\Entities\Channel;
 use Modules\DiscordIntegration\Exceptions\DiscordException;
 use Modules\DiscordIntegration\Services\Discord;
+use Modules\DiscordIntegration\Services\Outbox;
 use Modules\DiscordIntegration\Services\Settings;
 
 class MailboxController extends Controller
@@ -69,12 +70,18 @@ class MailboxController extends Controller
             return $back->withInput()->with('flash_error', $e->getMessage());
         }
 
-        Channel::updateOrCreate(['mailbox_id' => $mailbox->id], [
+        $mapping = Channel::updateOrCreate(['mailbox_id' => $mailbox->id], [
             'guild_id'     => $channel['guild_id'],
             'channel_id'   => $channel['id'],
             'channel_name' => $channel['name'],
             'enabled'      => (bool) $request->enabled,
         ]);
+
+        $mapping->clearError();
+        if ($mapping->enabled) {
+            // Try again to send anything that failed before.
+            Outbox::retry($mailbox->id);
+        }
 
         if ($missing) {
             $back->with('flash_warning', __('Saved, but the bot still needs these permissions in #:channel: :permissions', [

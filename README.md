@@ -2,10 +2,10 @@
 
 Two-way Discord integration for FreeScout: open, reply to and manage support tickets from private Discord threads.
 
-**In development.** So far you can connect a bot, choose a Discord channel for each mailbox, and link staff accounts. Tickets are not sent to Discord yet.
+**In development.** So far, new tickets and replies in FreeScout appear in private Discord threads. Messages written in Discord do not reach FreeScout yet.
 
 - [x] Bot connection, mailbox channels and staff account linking
-- [ ] New tickets and replies appear in private Discord threads (private notes never do)
+- [x] New tickets and replies appear in private Discord threads (private notes never do)
 - [ ] Customers open tickets from Discord, after confirming their email address, and messages sync back to FreeScout
 - [ ] Attachments, ticket status, and adding customers to threads
 
@@ -42,6 +42,20 @@ Never put the bot token or client secret in a Discord message, GitHub issue or c
 Staff type `/login` in Discord and follow the private link, or open **Discord** in their FreeScout profile menu. They log in to FreeScout as usual and approve the link on Discord's own page, so nobody types a password into Discord. `/logout` removes the link.
 
 By default Discord only shows these commands to people with the **Manage Threads** permission. Anyone with that permission can read every private thread in the channel, so give it only to staff.
+
+## What appears in Discord
+
+- Each new ticket gets a private thread in its mailbox's channel, named after the ticket's number and subject. An older ticket gets one the next time someone replies to it.
+- Customer messages and staff replies are posted there. A staff reply appears about 15 seconds after it is sent, once FreeScout's **Undo** option has expired.
+- Private notes, drafts and spam are never sent. Attachments are listed by name only.
+- Staff replies use the sender name that customers see in emails, set under **From Name** in the mailbox's settings.
+- Staff who linked their account and have access to the mailbox are added to the thread. Anyone with **Manage Threads** can also find it in the channel's thread list.
+
+If Discord can't be reached, FreeScout keeps trying for about a day. Other problems, such as a missing permission, are shown on the mailbox's **Discord** page.
+
+## Update
+
+Deactivate the module under **Manage > Modules**, replace the files in `Modules/DiscordIntegration`, and activate it again. Your settings are kept. Activating it also updates the database.
 
 ## Tests
 

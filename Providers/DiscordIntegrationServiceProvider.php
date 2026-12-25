@@ -4,6 +4,9 @@ namespace Modules\DiscordIntegration\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use Modules\DiscordIntegration\Entities\Account;
+use Modules\DiscordIntegration\Entities\Message;
+use Modules\DiscordIntegration\Entities\Ticket;
+use Modules\DiscordIntegration\Services\Outbox;
 use Modules\DiscordIntegration\Services\Settings;
 
 class DiscordIntegrationServiceProvider extends ServiceProvider
@@ -16,6 +19,8 @@ class DiscordIntegrationServiceProvider extends ServiceProvider
 
         $this->addSettingsSection();
         $this->addMenuItems();
+
+        $this->sendTicketsToDiscord();
 
         // Discord's approval page is opened by submitting a form, which FreeScout's security policy blocks otherwise.
         \Eventy::addFilter('csp.form_action', function ($value) {
@@ -60,6 +65,28 @@ class DiscordIntegrationServiceProvider extends ServiceProvider
         \Eventy::addFilter('settings.view', function ($view, $section) {
             return $section === Settings::SECTION ? 'discordintegration::settings' : $view;
         }, 20, 2);
+    }
+
+    protected function sendTicketsToDiscord()
+    {
+        // Staff actions are the ones that run after the "Undo" period has passed. Private notes have
+        // their own action, which is left out on purpose.
+        $actions = [
+            'conversation.created_by_customer',
+            'conversation.customer_replied',
+            'conversation.created_by_user',
+            'conversation.user_replied',
+        ];
+        foreach ($actions as $action) {
+            \Eventy::addAction($action, function ($conversation, $thread) {
+                Outbox::add($conversation, $thread);
+            }, 20, 2);
+        }
+
+        \Eventy::addAction('conversation.deleting', function ($conversation) {
+            Ticket::where('conversation_id', $conversation->id)->delete();
+            Message::where('conversation_id', $conversation->id)->delete();
+        });
     }
 
     protected function addMenuItems()
