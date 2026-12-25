@@ -13,6 +13,9 @@ class Discord
 {
     const CHANNEL_TEXT = 0;
     const THREAD_PRIVATE = 12;
+    // Verified bots have the first flag, all others the second.
+    const FLAG_MESSAGE_CONTENT = 1 << 18;
+    const FLAG_MESSAGE_CONTENT_LIMITED = 1 << 19;
     const WEEK_IN_MINUTES = 10080;
 
     /**
@@ -112,6 +115,42 @@ class Discord
     }
 
     /**
+     * All threads in a server that are not archived. Writing in an archived thread reopens it.
+     */
+    public function activeThreads($guild_id)
+    {
+        return $this->asBot('GET', '/guilds/'.$guild_id.'/threads/active')['threads'];
+    }
+
+    /**
+     * Up to 100 messages that follow a message, oldest first.
+     */
+    public function messagesAfter($channel_id, $message_id)
+    {
+        $messages = $this->asBot('GET', '/channels/'.$channel_id.'/messages', ['query' => ['after' => $message_id, 'limit' => 100]]);
+        usort($messages, function ($a, $b) {
+            return (int) $a['id'] <=> (int) $b['id'];
+        });
+
+        return $messages;
+    }
+
+    public function react($channel_id, $message_id, $emoji)
+    {
+        $this->asBot('PUT', '/channels/'.$channel_id.'/messages/'.$message_id.'/reactions/'.rawurlencode($emoji).'/@me');
+    }
+
+    /**
+     * Whether Message Content Intent is on. Discord sends the bot empty messages without it.
+     */
+    public function canReadMessages()
+    {
+        $flags = (int) ($this->asBot('GET', '/applications/@me')['flags'] ?? 0);
+
+        return (bool) ($flags & (self::FLAG_MESSAGE_CONTENT | self::FLAG_MESSAGE_CONTENT_LIMITED));
+    }
+
+    /**
      * Create the slash commands, or update them if they already exist.
      */
     public function registerCommands()
@@ -160,7 +199,7 @@ class Discord
 
     protected function request($method, $path, array $options = [])
     {
-        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.2.2)';
+        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.3.0)';
         $options['http_errors'] = false;
         $url = rtrim(config('discordintegration.api_url'), '/').$path;
 

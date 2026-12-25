@@ -2,10 +2,11 @@
 
 Two-way Discord integration for FreeScout: open, reply to and manage support tickets from private Discord threads.
 
-**In development.** So far, new tickets and replies in FreeScout appear in private Discord threads. Messages written in Discord do not reach FreeScout yet.
+**In development.** So far, new tickets and replies in FreeScout appear in private Discord threads, and staff can reply from there. Customers can't use it from Discord yet.
 
 - [x] Bot connection, mailbox channels and staff account linking
 - [x] New tickets and replies appear in private Discord threads (private notes never do)
+- [x] Staff reply to customers from Discord
 - [ ] Customers open tickets from Discord, after confirming their email address, and messages sync back to FreeScout
 - [ ] Attachments, ticket status, assigning tickets, and adding customers to threads
 
@@ -54,6 +55,15 @@ By default Discord only shows these commands to people with the **Manage Threads
 - While a ticket is unassigned, customer messages ping the role chosen on the mailbox's **Discord** page, if any. Discord adds the role's members to the thread, so only choose a role for staff. The role needs **Allow anyone to @mention this role** turned on in Discord, and fewer than 100 members.
 
 If Discord can't be reached, FreeScout keeps trying for about a day. Other problems, such as a missing permission, are shown on the mailbox's **Discord** page.
+
+## Reply from Discord
+
+Whatever linked staff write in a ticket's thread is sent to the customer as a reply, by email. **Treat the thread like the reply box, not like a private chat.** For internal comments, use a note in FreeScout.
+
+- Replies reach FreeScout within about a minute. The bot then adds a ✅ to the message.
+- A reply uses the mailbox's **Status After Replying** and **Default Assignee** settings.
+- Messages from people who haven't linked an account, or can't access the mailbox, are not sent. The bot tells them why.
+- Editing or deleting a message in Discord does not change what was sent. Attachments can't be sent from Discord yet.
 
 ## Update
 

@@ -33,6 +33,7 @@ class SettingsTest extends ModuleTestCase
             ],
             '/guilds/'.self::SERVER.'/members/'.self::BOT => ['roles' => [], 'user' => ['id' => self::BOT]],
             '/applications/'.self::APPLICATION.'/commands' => [],
+            '/applications/@me' => ['flags' => 1 << 19],
         ];
     }
 

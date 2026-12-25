@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mailbox;
 use Illuminate\Http\Request;
 use Modules\DiscordIntegration\Entities\Channel;
+use Modules\DiscordIntegration\Entities\Ticket;
 use Modules\DiscordIntegration\Exceptions\DiscordException;
 use Modules\DiscordIntegration\Services\Discord;
 use Modules\DiscordIntegration\Services\Outbox;
@@ -49,7 +50,11 @@ class MailboxController extends Controller
         $channel_id = (string) $request->channel_id;
 
         if ($channel_id === '') {
-            Channel::where('mailbox_id', $mailbox->id)->delete();
+            $old = Channel::forMailbox($mailbox->id);
+            if ($old) {
+                Ticket::skipUnread($old->channel_id);
+                $old->delete();
+            }
 
             return $back->with('flash_success_floating', __('Settings updated'));
         }
@@ -96,6 +101,8 @@ class MailboxController extends Controller
         if ($mapping->enabled) {
             // Try again to send anything that failed before.
             Outbox::retry($mailbox->id);
+        } else {
+            Ticket::skipUnread($mapping->channel_id);
         }
 
         $warnings = [];

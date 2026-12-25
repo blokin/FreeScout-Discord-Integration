@@ -20,7 +20,7 @@ class FakeDiscord extends Discord
     {
         $bodies = [];
         foreach ($this->calls as $call) {
-            if ($call[1] === '/channels/'.$channel_id.'/messages') {
+            if ($call[0] === 'POST' && $call[1] === '/channels/'.$channel_id.'/messages') {
                 $bodies[] = $call[2]['json'];
             }
         }

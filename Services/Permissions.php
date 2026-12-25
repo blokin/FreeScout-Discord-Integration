@@ -15,6 +15,7 @@ class Permissions
 
     // Everything the bot needs in a mailbox's channel.
     const REQUIRED = [
+        'Add Reactions'            => 1 << 6,
         'View Channel'             => 1 << 10,
         'Send Messages'            => 1 << 11,
         'Embed Links'              => 1 << 14,

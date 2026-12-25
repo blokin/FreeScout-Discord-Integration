@@ -81,6 +81,25 @@ class Formatter
     }
 
     /**
+     * A Discord message as HTML for FreeScout and emails.
+     */
+    public static function toHtml(array $message)
+    {
+        $text = $message['content'];
+        foreach ($message['mentions'] ?? [] as $person) {
+            $name = $person['global_name'] ?? $person['username'];
+            $text = str_replace(['<@'.$person['id'].'>', '<@!'.$person['id'].'>'], '@'.$name, $text);
+        }
+        // Custom emoji look like <:name:123>.
+        $text = preg_replace('/<a?:(\w+):\d+>/', ':$1:', $text);
+        // Discord doesn't show images written this way, and in an email they could track the reader.
+        $text = str_replace('![', '!\\[', $text);
+
+        // Safe mode escapes HTML and unsafe links.
+        return (new \Parsedown())->setSafeMode(true)->setBreaksEnabled(true)->text($text);
+    }
+
+    /**
      * Split long text at line breaks or spaces where possible.
      */
     protected static function split($text)

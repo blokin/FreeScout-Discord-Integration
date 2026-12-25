@@ -37,7 +37,7 @@
 
             @if ($channel && $channel->last_error)
                 <div class="alert alert-warning">
-                    {{ __('Some messages could not be sent to Discord on :date.', ['date' => App\User::dateFormat($channel->last_error_at)]) }}
+                    {{ __('Some messages could not be sent to or from Discord on :date.', ['date' => App\User::dateFormat($channel->last_error_at)]) }}
                     {{ $channel->last_error }}
                     {{ __('Fix the problem, then click Save to try again.') }}
                 </div>

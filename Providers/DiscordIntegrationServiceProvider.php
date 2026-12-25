@@ -3,6 +3,7 @@
 namespace Modules\DiscordIntegration\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Modules\DiscordIntegration\Console\SyncMessages;
 use Modules\DiscordIntegration\Entities\Account;
 use Modules\DiscordIntegration\Entities\Message;
 use Modules\DiscordIntegration\Entities\Ticket;
@@ -21,6 +22,7 @@ class DiscordIntegrationServiceProvider extends ServiceProvider
         $this->addMenuItems();
 
         $this->sendTicketsToDiscord();
+        $this->receiveMessages();
 
         // Discord's approval page is opened by submitting a form, which FreeScout's security policy blocks otherwise.
         \Eventy::addFilter('csp.form_action', function ($value) {
@@ -86,6 +88,18 @@ class DiscordIntegrationServiceProvider extends ServiceProvider
         \Eventy::addAction('conversation.deleting', function ($conversation) {
             Ticket::where('conversation_id', $conversation->id)->delete();
             Message::where('conversation_id', $conversation->id)->delete();
+        });
+    }
+
+    protected function receiveMessages()
+    {
+        $this->commands([SyncMessages::class]);
+
+        \Eventy::addFilter('schedule', function ($schedule) {
+            // If a run is killed, the next one may start after 10 minutes.
+            $schedule->command('discordintegration:sync')->everyMinute()->withoutOverlapping(10);
+
+            return $schedule;
         });
     }
 

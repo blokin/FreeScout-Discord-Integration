@@ -11,5 +11,14 @@ class Ticket extends Model
 {
     protected $table = 'discordintegration_tickets';
 
-    protected $fillable = ['conversation_id', 'channel_id', 'discord_thread_id'];
+    protected $fillable = ['conversation_id', 'channel_id', 'discord_thread_id', 'last_message_id'];
+
+    /**
+     * When a channel is switched off, messages written there until it is switched on again are ignored.
+     * Otherwise customers would suddenly get old messages.
+     */
+    public static function skipUnread($channel_id)
+    {
+        self::where('channel_id', $channel_id)->update(['last_message_id' => null]);
+    }
 }

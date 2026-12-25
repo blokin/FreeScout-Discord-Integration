@@ -163,7 +163,7 @@ class SendToDiscord implements ShouldQueue
         }
 
         $thread = $discord->createPrivateThread($channel->channel_id, Formatter::threadName($conversation));
-        $ticket = Ticket::create($keys + ['discord_thread_id' => $thread['id']]);
+        $ticket = Ticket::create($keys + ['discord_thread_id' => $thread['id'], 'last_message_id' => $thread['id']]);
         $this->addStaff($discord, $conversation, $ticket);
 
         return $ticket;

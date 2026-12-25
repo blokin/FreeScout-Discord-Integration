@@ -13,8 +13,33 @@ use Modules\DiscordIntegration\Jobs\SendToDiscord;
  */
 class Outbox
 {
+    protected static $paused = false;
+
+    /**
+     * Add a message that came from Discord to FreeScout, without sending it back to Discord.
+     *
+     * @param \Closure $create Returns the new FreeScout thread
+     */
+    public static function addFromDiscord(\Closure $create)
+    {
+        self::$paused = true;
+        try {
+            $thread = $create();
+        } finally {
+            self::$paused = false;
+        }
+        // FreeScout reports staff replies again later, after the "Undo" period.
+        Message::updateOrCreate(['thread_id' => $thread->id], ['conversation_id' => $thread->conversation_id, 'status' => Message::SENT]);
+
+        return $thread;
+    }
+
     public static function add($conversation, $thread)
     {
+        if (self::$paused) {
+            return;
+        }
+
         $channel = Channel::forMailbox($conversation->mailbox_id);
         if (!$channel || !$channel->enabled || $thread->imported || !self::isAllowed($thread)) {
             return;

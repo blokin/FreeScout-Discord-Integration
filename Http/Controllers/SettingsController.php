@@ -23,8 +23,13 @@ class SettingsController extends Controller
         try {
             $bot = $discord->bot();
             $discord->registerCommands();
+            $can_read = $discord->canReadMessages();
         } catch (DiscordException $e) {
             return $back->with('flash_error', $e->getMessage());
+        }
+
+        if (!$can_read) {
+            $back->with('flash_warning', __('Turn on Message Content Intent on the Bot page of the Discord Developer Portal. Without it, the bot cannot read messages.'));
         }
 
         return $back->with('flash_success', __('Connected to Discord as :name. The /login and /logout commands are ready.', ['name' => $bot['username']]));
