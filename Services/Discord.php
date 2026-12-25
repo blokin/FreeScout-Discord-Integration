@@ -269,7 +269,7 @@ class Discord
 
     protected function request($method, $path, array $options = [])
     {
-        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.5.0)';
+        $options['headers']['User-Agent'] = 'DiscordBot (https://github.com/blokin/FreeScout-Discord-Integration, 0.5.1)';
         $options['http_errors'] = false;
         $url = rtrim(config('discordintegration.api_url'), '/').$path;
 

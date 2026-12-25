@@ -5,6 +5,7 @@ namespace Modules\DiscordIntegration\Tests;
 use App\Conversation;
 use App\Customer;
 use App\Mailbox;
+use App\Subscription;
 use App\Thread;
 use App\User;
 use Illuminate\Support\Facades\Queue;
@@ -145,6 +146,25 @@ class InboxTest extends ModuleTestCase
         $this->sync();
 
         Queue::assertPushed(\App\Jobs\SendReplyToCustomer::class, 1);
+    }
+
+    public function testNotifiesOtherStaffLikeAnyOtherReply()
+    {
+        $other = factory(User::class)->create();
+        $this->mailbox->update(['ticket_assignee' => Mailbox::TICKET_ASSIGNEE_KEEP_CURRENT]);
+        $this->mailbox->users()->sync([$this->staff->id, $other->id]);
+        foreach ([$this->staff, $other] as $user) {
+            Subscription::where('user_id', $user->id)->delete();
+            Subscription::saveFromArray([Subscription::MEDIUM_EMAIL => [Subscription::EVENT_USER_REPLIED_TO_UNASSIGNED]], $user->id);
+        }
+        Queue::fake();
+        $this->write('Hello');
+        $this->sync();
+
+        Queue::assertPushed(\App\Jobs\SendNotificationToUsers::class, function ($job) use ($other) {
+            return collect($job->users)->pluck('id')->all() == [$other->id];
+        });
+        $this->assertSame([], Subscription::$occurred_events);
     }
 
     public function testDoesNotEchoTheReplyToDiscord()

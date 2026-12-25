@@ -71,6 +71,8 @@ How it works for a customer:
 - FreeScout's auto reply is not sent for these tickets.
 - To limit abuse, a customer can open 5 tickets an hour, and 3 confirmations a day can be requested per Discord account and per email address.
 
+FreeScout also notifies staff about customers' Discord messages, by email or in the browser, following each person's own notification settings.
+
 A staff member who opens a ticket this way is the customer of that ticket, so what they write there is not sent as a staff reply.
 
 ## Manage tickets from Discord

@@ -5,6 +5,7 @@ namespace Modules\DiscordIntegration\Tests;
 use App\Conversation;
 use App\Customer;
 use App\Mailbox;
+use App\Subscription;
 use App\Thread;
 use App\User;
 use Illuminate\Support\Facades\Queue;
@@ -246,6 +247,23 @@ class CustomerTest extends ModuleTestCase
         $this->assertCount(2, $posted);
         $this->assertSame('<@&'.self::ROLE.'>', $posted[1]['content']);
         $this->assertArrayNotHasKey('embeds', $posted[1]);
+    }
+
+    public function testStaffAreEmailedAboutCustomerMessages()
+    {
+        $staff = factory(User::class)->create();
+        $this->mailbox->users()->sync([$staff->id]);
+        Subscription::where('user_id', $staff->id)->delete();
+        Subscription::saveFromArray([Subscription::MEDIUM_EMAIL => [Subscription::EVENT_CUSTOMER_REPLIED_TO_UNASSIGNED, Subscription::EVENT_NEW_CONVERSATION]], $staff->id);
+        Subscription::$occurred_events = [];
+        Queue::fake();
+        $ticket = $this->openTicket();
+        Queue::assertPushed(\App\Jobs\SendNotificationToUsers::class, 1);
+
+        Ticket::create(['conversation_id' => $ticket->id, 'channel_id' => self::CHANNEL, 'discord_thread_id' => self::TICKET, 'last_message_id' => self::TICKET]);
+        $this->messages = [['id' => '200000000000000001', 'type' => 0, 'content' => 'Hello?', 'author' => ['id' => self::PERSON]]];
+        $this->artisan('discordintegration:sync');
+        Queue::assertPushed(\App\Jobs\SendNotificationToUsers::class, 2);
     }
 
     public function testEmailsCustomersWhoCantSeeTheThread()

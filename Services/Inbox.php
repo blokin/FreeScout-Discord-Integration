@@ -5,6 +5,7 @@ namespace Modules\DiscordIntegration\Services;
 use App\Conversation;
 use App\Events\ConversationStatusChanged;
 use App\Mailbox;
+use App\Subscription;
 use App\Thread;
 use Illuminate\Http\UploadedFile;
 use Modules\DiscordIntegration\Entities\Account;
@@ -188,6 +189,8 @@ class Inbox
         if (!$added) {
             return false;
         }
+        // FreeScout only does this by itself for web requests and emails. It notifies staff about the message.
+        Subscription::processEvents();
         if (!$problem) {
             $this->tryTo(function () use ($ticket, $message) {
                 $this->discord->react($ticket->discord_thread_id, $message['id'], self::SENT_EMOJI);
@@ -278,18 +281,24 @@ class Inbox
      */
     protected function markHandled($ticket, array $message, ?\Closure $changes = null)
     {
-        return \DB::transaction(function () use ($ticket, $message, $changes) {
-            $current = Ticket::lockForUpdate()->find($ticket->id);
-            if (!$current || (int) $current->last_message_id >= (int) $message['id']) {
-                return false;
-            }
-            if ($changes) {
-                $changes();
-            }
-            $current->update(['last_message_id' => $message['id']]);
+        try {
+            return \DB::transaction(function () use ($ticket, $message, $changes) {
+                $current = Ticket::lockForUpdate()->find($ticket->id);
+                if (!$current || (int) $current->last_message_id >= (int) $message['id']) {
+                    return false;
+                }
+                if ($changes) {
+                    $changes();
+                }
+                $current->update(['last_message_id' => $message['id']]);
 
-            return true;
-        });
+                return true;
+            });
+        } catch (\Throwable $e) {
+            // Don't notify staff about a message that was not saved.
+            Subscription::$occurred_events = [];
+            throw $e;
+        }
     }
 
     /**
